@@ -22,15 +22,15 @@
 </style>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>triage-forge v2.8.1</title>
-  <link rel="manifest" href="./manifest.json?v=2.8.1">
-  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2.8.1">
+  <title>triage-forge v2.8.2</title>
+  <link rel="manifest" href="./manifest.json?v=2.8.2">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2.8.2">
   <meta name="theme-color" content="#d9481f">
   <meta name="apple-mobile-web-app-title" content="triage-forge">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=2.8.1">
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=2.8.1">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=2.8.2">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=2.8.2">
   <script>
     try {
       var _th = localStorage.getItem("triage-theme") || "auto";
@@ -513,10 +513,14 @@
         const [loginError, setLoginError] = useState(null);
         const [testState, setTestState] = useState("");
 
+        const [nowTick, setNowTick] = useState(Date.now());
+        // V2.8.2: 로그인 세션은 로그인 시점부터 1시간 유지. 앱을 날렸다가 다시 켜도 loginExpiresAt이 남아 있으면 로그인 유지.
         const isDriveConnected = Boolean(
           driveCfg?.clientId &&
           driveCfg?.accessToken &&
-          (!driveCfg.tokenExpiresAt || Number(driveCfg.tokenExpiresAt) > Date.now())
+          (driveCfg?.loginExpiresAt
+            ? Number(driveCfg.loginExpiresAt) > nowTick
+            : (!driveCfg.tokenExpiresAt || Number(driveCfg.tokenExpiresAt) > nowTick))
         );
 
         const [topics, setTopics] = useState([]);
@@ -528,7 +532,7 @@
         const [answers, setAnswers] = useState([]);
         const [refCards, setRefCards] = useState([]);
         const [vaultItems, setVaultItems] = useState([]);
-        // ===== v2.8.1 인박스(5태그) + 실시간 검증 =====
+        // ===== v2.8.2 인박스(5태그) + 실시간 검증 =====
         const INBOX_TAGS = [
           { key: "idea", label: "💡 아이디어" },
           { key: "question", label: "❓ 질문" },
@@ -694,12 +698,15 @@
                     return;
                   }
                   if (!resp?.access_token) throw Error("토큰을 받아오지 못했어요.");
+                  const _loginNow = Date.now();
                   const nextCfg = {
                     apiKey: driveCfg?.apiKey || "",
                     clientId: cid,
                     accessToken: resp.access_token,
                     folderId: folderIdInput.trim() || driveCfg?.folderId || "",
-                    tokenExpiresAt: Date.now() + Number(resp.expires_in || 3600) * 1000
+                    loginAt: _loginNow,
+                    loginExpiresAt: _loginNow + 3600 * 1000,
+                    tokenExpiresAt: _loginNow + Math.max(0, Number(resp.expires_in || 3600) - 300) * 1000
                   };
                   triageSaveLocal("triage-drive-settings", nextCfg);
                   setDriveCfg(nextCfg);
@@ -734,14 +741,50 @@
           }
         };
 
+        // V2.8.2: 토큰이 만료돼도 로그인 세션(1시간)이 남아 있으면 조용히 토큰만 갱신. 팝업 없이 시도.
+        const silentRefreshRef = useRef(false);
+        const refreshGoogleTokenSilently = async () => {
+          try {
+            const _saved = triageLoadLocal("triage-drive-settings") || driveCfg || {};
+            const _cid = _saved.clientId || clientIdInput.trim() || "";
+            if (!_cid) return false;
+            if (!_saved.loginExpiresAt || Number(_saved.loginExpiresAt) <= Date.now()) return false;
+            if (Number(_saved.tokenExpiresAt || 0) > Date.now() + 5 * 60 * 1000) return true;
+            await loadGsiScript();
+            const _resp = await new Promise((resolve, reject) => {
+              try {
+                const _tc = window.google.accounts.oauth2.initTokenClient({
+                  client_id: _cid,
+                  scope: "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/documents openid email profile",
+                  callback: (_r) => {
+                    if (_r?.error || !_r?.access_token) reject(Error(_r?.error || "토큰 갱신 실패"));
+                    else resolve(_r);
+                  }
+                });
+                _tc.requestAccessToken({ prompt: "" });
+              } catch (_e) { reject(_e); }
+            });
+            const _next = {
+              ..._saved,
+              accessToken: _resp.access_token,
+              tokenExpiresAt: Date.now() + Math.max(0, Number(_resp.expires_in || 3600) - 300) * 1000
+            };
+            triageSaveLocal("triage-drive-settings", _next);
+            setDriveCfg(_next);
+            return true;
+          } catch { return false; }
+        };
         const disconnectGoogleDrive = async () => {
           const nextCfg = {
             apiKey: driveCfg?.apiKey || "",
             clientId: driveCfg?.clientId || "",
             accessToken: "",
-            folderId: driveCfg?.folderId || ""
+            folderId: driveCfg?.folderId || "",
+            loginAt: 0,
+            loginExpiresAt: 0,
+            tokenExpiresAt: 0
           };
-          try { localStorage.removeItem("triage-drive-settings"); } catch {}
+          try { triageSaveLocal("triage-drive-settings", nextCfg); } catch {}
           setDriveCfg(nextCfg);
           setTestState("");
           showToast("드라이브 연결을 해제했어요.");
@@ -755,7 +798,7 @@
           try {
             const data = {
               app: "triage-forge",
-              version: "2.8.1",
+              version: "2.8.2",
               exportedAt: new Date().toISOString(),
               topics,
               materials,
@@ -893,7 +936,7 @@
           try {
             const data = {
               app: "triage-forge",
-              version: "2.8.1",
+              version: "2.8.2",
               exportedAt: new Date().toISOString(),
               topics,
               materials,
@@ -1106,14 +1149,37 @@
             }
             if (rDrive && rDrive.length > 0) {
               const cfg = mapRecs(rDrive)[0];
-              setDriveCfg(cfg);
-              setDriveSettingsRecordId(cfg.id);
-              setClientIdInput((prev) => prev || cfg.clientId || "");
-              setFolderIdInput((prev) => prev || cfg.folderId || "");
+              // V2.8.2: 백엔드에 남은 오래된 로그인 정보가 기기에 남은 1시간 세션을 덮어서 로그아웃되는 걸 막기
+              const _local = triageLoadLocal("triage-drive-settings") || {};
+              const _localExp = Number(_local.loginExpiresAt || _local.tokenExpiresAt || 0);
+              const _remoteExp = Number(cfg.loginExpiresAt || cfg.tokenExpiresAt || 0);
+              if (_local.accessToken && _localExp > Date.now() && _remoteExp <= _localExp) {
+                setDriveSettingsRecordId(cfg.id);
+                setClientIdInput((prev) => prev || cfg.clientId || "");
+                setFolderIdInput((prev) => prev || cfg.folderId || "");
+              } else {
+                setDriveCfg(cfg);
+                setDriveSettingsRecordId(cfg.id);
+                setClientIdInput((prev) => prev || cfg.clientId || "");
+                setFolderIdInput((prev) => prev || cfg.folderId || "");
+              }
             }
           } catch {}
         };
 
+        useEffect(() => {
+          const _t = setInterval(() => setNowTick(Date.now()), 30000);
+          return () => clearInterval(_t);
+        }, []);
+        // V2.8.2: 앱 다시 켰을 때 세션은 남아 있는데 토큰만 만료됐으면 조용히 갱신
+        useEffect(() => {
+          if (!driveCfg?.clientId || !driveCfg?.accessToken) return;
+          if (!driveCfg?.loginExpiresAt || Number(driveCfg.loginExpiresAt) <= Date.now()) return;
+          if (Number(driveCfg.tokenExpiresAt || 0) > Date.now() + 5 * 60 * 1000) return;
+          if (silentRefreshRef.current) return;
+          silentRefreshRef.current = true;
+          refreshGoogleTokenSilently().finally(() => { silentRefreshRef.current = false; });
+        }, [driveCfg]);
         useEffect(() => {
           (async () => {
             try { await loadAllInitial(); }
@@ -2195,7 +2261,7 @@
         };
 
 
-        // ===== v2.8.1 인박스(5태그) =====
+        // ===== v2.8.2 인박스(5태그) =====
         const addInboxItem = () => {
           const txt = (inboxText || "").trim();
           const link = (inboxLink || "").trim();
@@ -2288,7 +2354,7 @@
           showToast("'" + currentTopic.title + "' 주제의 할 일로 보냈어요.");
         };
 
-        // ===== v2.8.1 실시간 검증 (Gemini google_search 그라운딩) =====
+        // ===== v2.8.2 실시간 검증 (Gemini google_search 그라운딩) =====
         const buildVerificationDocText = (v) => {
           if (!v) return "";
           let t = "[실시간 검증 " + (v.createdAt || "") + "]\n";
@@ -2459,6 +2525,8 @@
             clientId: clientIdInput.trim() || driveCfg?.clientId || "",
             accessToken: tokenInput.trim() || driveCfg?.accessToken || "",
             folderId: folderIdInput.trim() || driveCfg?.folderId || "",
+            loginAt: driveCfg?.loginAt || 0,
+            loginExpiresAt: driveCfg?.loginExpiresAt || 0,
             tokenExpiresAt: driveCfg?.tokenExpiresAt
           };
           triageSaveLocal("triage-drive-settings", nextCfg);
@@ -2490,7 +2558,7 @@
                 h(
                   "div",
                   { className: "flex items-center gap-2" },
-                  h("span", { className: "bg-[var(--ink)] text-[var(--bg)] text-[11px] font-black px-2.5 py-1 rounded-full tracking-wide" }, "TRIAGE FORGE V2.8.1")
+                  h("span", { className: "bg-[var(--ink)] text-[var(--bg)] text-[11px] font-black px-2.5 py-1 rounded-full tracking-wide" }, "TRIAGE FORGE V2.8.2")
                 ),
                 h(
                   "h1",
@@ -2686,7 +2754,7 @@
                 h(
                   "div",
                   { className: "card p-4 mt-5" },
-                  h("p", { className: "font-black leading-relaxed" }, "트리아지 포지 V2.8.1 업데이트"),
+                  h("p", { className: "font-black leading-relaxed" }, "트리아지 포지 V2.8.2 업데이트"),
                   h(
                     "p",
                     { className: "text-sm leading-relaxed text-[var(--muted)] mt-2" },
@@ -2705,7 +2773,7 @@
                 h("p", { className: "text-sm text-[var(--muted)] mt-1 leading-relaxed" }, "링크나 내용을 넣으면 요약·문서화해서 기존 프로젝트 참고 자료로 자동 연결해요. 맞는 프로젝트가 없으면 미분류로 보관해요."),
 
 
-                // ===== v2.8.1 인박스 카드 (저장고 탭 상단) =====
+                // ===== v2.8.2 인박스 카드 (저장고 탭 상단) =====
                 h(
                   "div",
                   { className: "card p-4 md:p-5 mt-4 border-2 border-[var(--ink)]" },
@@ -2762,7 +2830,7 @@
                   )
                 ),
 
-                // ===== v2.8.1 실시간 검증 카드 =====
+                // ===== v2.8.2 실시간 검증 카드 =====
                 h(
                   "div",
                   { className: "card p-4 md:p-5 mt-4" },
@@ -4036,7 +4104,7 @@
                     ? h(
                         Fragment,
                         null,
-                        h("p", { className: "mt-4 bg-[#e6f3ea] text-[#1f6a42] rounded-xl px-3 py-3 text-[13px] font-black" }, "드라이브에 연결돼 있어요."),
+                        h("p", { className: "mt-4 bg-[#e6f3ea] text-[#1f6a42] rounded-xl px-3 py-3 text-[13px] font-black" }, "드라이브에 연결돼 있어요." + (driveCfg?.loginExpiresAt ? " (남은 시간 약 " + Math.max(0, Math.ceil((Number(driveCfg.loginExpiresAt) - nowTick) / 60000)) + "분)" : "")),
                         h("button", { type: "button", onClick: disconnectGoogleDrive, className: "w-full mt-2 border border-[var(--line)] rounded-xl py-3 min-h-[48px] font-black text-sm" }, "연결 해제")
                       )
                     : h(
@@ -4105,7 +4173,7 @@
                   )
                 )
               ),
-              h("p", { className: "block text-center text-[11px] text-[var(--muted)] font-bold mt-2" }, "트리아지 포지 V2.8.1 · 수집하고 굳히기만")
+              h("p", { className: "block text-center text-[11px] text-[var(--muted)] font-bold mt-2" }, "트리아지 포지 V2.8.2 · 수집하고 굳히기만")
             )
           ),
 
