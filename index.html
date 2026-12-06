@@ -22,15 +22,15 @@
 </style>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>triage-forge v2.8.0</title>
-  <link rel="manifest" href="./manifest.json?v=2.8.0">
-  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2.8.0">
+  <title>triage-forge v2.8.1</title>
+  <link rel="manifest" href="./manifest.json?v=2.8.1">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2.8.1">
   <meta name="theme-color" content="#d9481f">
   <meta name="apple-mobile-web-app-title" content="triage-forge">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=2.8.0">
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=2.8.0">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=2.8.1">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=2.8.1">
   <script>
     try {
       var _th = localStorage.getItem("triage-theme") || "auto";
@@ -528,7 +528,7 @@
         const [answers, setAnswers] = useState([]);
         const [refCards, setRefCards] = useState([]);
         const [vaultItems, setVaultItems] = useState([]);
-        // ===== v2.8.0 인박스(5태그) + 실시간 검증 =====
+        // ===== v2.8.1 인박스(5태그) + 실시간 검증 =====
         const INBOX_TAGS = [
           { key: "idea", label: "💡 아이디어" },
           { key: "question", label: "❓ 질문" },
@@ -755,7 +755,7 @@
           try {
             const data = {
               app: "triage-forge",
-              version: "2.8.0",
+              version: "2.8.1",
               exportedAt: new Date().toISOString(),
               topics,
               materials,
@@ -764,6 +764,7 @@
               vault: vaultItems,
               inbox: inboxItems,
               verifications: verifyHistory,
+              geminiKey: geminiKey,
               driveSettings: {
                 clientId: driveCfg?.clientId || "",
                 folderId: driveCfg?.folderId || ""
@@ -798,6 +799,10 @@
             if (Array.isArray(data.vault)) setVaultItems(data.vault);
             if (Array.isArray(data.inbox)) setInboxItems(data.inbox);
             if (Array.isArray(data.verifications)) setVerifyHistory(data.verifications);
+            if (typeof data.geminiKey === "string" && data.geminiKey.trim()) {
+              setGeminiKey(data.geminiKey);
+              try { localStorage.setItem("triage-gemini-key", data.geminiKey); } catch {}
+            }
             if (data.driveSettings) {
               const ns = {
                 ...(driveCfg || {}),
@@ -888,7 +893,7 @@
           try {
             const data = {
               app: "triage-forge",
-              version: "2.8.0",
+              version: "2.8.1",
               exportedAt: new Date().toISOString(),
               topics,
               materials,
@@ -897,6 +902,7 @@
               vault: vaultItems,
               inbox: inboxItems,
               verifications: verifyHistory,
+              geminiKey: geminiKey,
               driveSettings: {
                 clientId: driveCfg?.clientId || "",
                 folderId: driveCfg?.folderId || ""
@@ -988,6 +994,10 @@
                     }
                     return next;
                   });
+                }
+                if (typeof data.geminiKey === "string" && data.geminiKey.trim()) {
+                  setGeminiKey(data.geminiKey);
+                  try { localStorage.setItem("triage-gemini-key", data.geminiKey); } catch {}
                 }
                 if (!silent) showToast("Drive 백업에서 복원했어요.");
                 return true;
@@ -2185,7 +2195,7 @@
         };
 
 
-        // ===== v2.8.0 인박스(5태그) =====
+        // ===== v2.8.1 인박스(5태그) =====
         const addInboxItem = () => {
           const txt = (inboxText || "").trim();
           const link = (inboxLink || "").trim();
@@ -2278,7 +2288,7 @@
           showToast("'" + currentTopic.title + "' 주제의 할 일로 보냈어요.");
         };
 
-        // ===== v2.8.0 실시간 검증 (Gemini google_search 그라운딩) =====
+        // ===== v2.8.1 실시간 검증 (Gemini google_search 그라운딩) =====
         const buildVerificationDocText = (v) => {
           if (!v) return "";
           let t = "[실시간 검증 " + (v.createdAt || "") + "]\n";
@@ -2480,7 +2490,7 @@
                 h(
                   "div",
                   { className: "flex items-center gap-2" },
-                  h("span", { className: "bg-[var(--ink)] text-[var(--bg)] text-[11px] font-black px-2.5 py-1 rounded-full tracking-wide" }, "TRIAGE FORGE V2.8")
+                  h("span", { className: "bg-[var(--ink)] text-[var(--bg)] text-[11px] font-black px-2.5 py-1 rounded-full tracking-wide" }, "TRIAGE FORGE V2.8.1")
                 ),
                 h(
                   "h1",
@@ -2495,7 +2505,22 @@
                 "div",
                 { className: "flex flex-col items-end gap-2 shrink-0" },
                 h("button", { type: "button", onClick: cycleTheme, className: "chip flex items-center gap-1" }, themeLabel),
-                h("span", { className: "chip flex items-center gap-1" }, h(Icon, { name: "msgOff", size: 13 }), " 채팅 없음")
+                h(
+                    "button",
+                    {
+                      type: "button",
+                      onClick: () => {
+                        if (isDriveConnected) { showToast("이미 구글에 로그인돼 있어요."); return; }
+                        const hasCid = (clientIdInput || "").trim() || driveCfg?.clientId || "";
+                        if (hasCid) { connectGoogleDrive(); return; }
+                        showToast("Google Client ID가 없어서 바로 로그인할 수 없어요. 설정에서 한 번만 입력해 주세요.");
+                      },
+                      className: "chip flex items-center gap-1 min-h-[44px]"
+                    },
+                    isDriveConnected
+                      ? h("span", { className: "flex items-center gap-1" }, h(Icon, { name: "check", size: 13 }), " ✅ 구글 로그인됨")
+                      : h("span", { className: "flex items-center gap-1" }, "🔑 구글 로그인")
+                  )
               )
             ),
             // 5단계 요약 바
@@ -2661,7 +2686,7 @@
                 h(
                   "div",
                   { className: "card p-4 mt-5" },
-                  h("p", { className: "font-black leading-relaxed" }, "트리아지 포지 V2.8.0 업데이트"),
+                  h("p", { className: "font-black leading-relaxed" }, "트리아지 포지 V2.8.1 업데이트"),
                   h(
                     "p",
                     { className: "text-sm leading-relaxed text-[var(--muted)] mt-2" },
@@ -2680,7 +2705,7 @@
                 h("p", { className: "text-sm text-[var(--muted)] mt-1 leading-relaxed" }, "링크나 내용을 넣으면 요약·문서화해서 기존 프로젝트 참고 자료로 자동 연결해요. 맞는 프로젝트가 없으면 미분류로 보관해요."),
 
 
-                // ===== v2.8.0 인박스 카드 (저장고 탭 상단) =====
+                // ===== v2.8.1 인박스 카드 (저장고 탭 상단) =====
                 h(
                   "div",
                   { className: "card p-4 md:p-5 mt-4 border-2 border-[var(--ink)]" },
@@ -2737,7 +2762,7 @@
                   )
                 ),
 
-                // ===== v2.8.0 실시간 검증 카드 =====
+                // ===== v2.8.1 실시간 검증 카드 =====
                 h(
                   "div",
                   { className: "card p-4 md:p-5 mt-4" },
@@ -3975,6 +4000,7 @@
                   { className: "card p-4 mt-4" },
                   h("p", { className: "font-black text-sm" }, "백업 · 기기를 바꾸거나 업데이트해도 안 날아가게"),
                   h("p", { className: "text-sm text-[var(--muted)] leading-relaxed mt-1.5" }, "Drive에 연결하면 모든 주제와 저장고 자료가 [triage-forge 백업] 문서에 자동 저장돼요."),
+                  h("p", { className: "text-xs font-bold text-[#7a4a00] bg-[#fff0c8] rounded-lg px-2.5 py-2 mt-2" }, "⚠️ 백업에는 Gemini 키가 평문으로 포함돼요. 백업 파일·백업 문서를 다른 사람과 공유하지 마세요."),
                   h(
                     "div",
                     { className: "flex flex-wrap gap-2 mt-3" },
@@ -4079,7 +4105,7 @@
                   )
                 )
               ),
-              h("p", { className: "block text-center text-[11px] text-[var(--muted)] font-bold mt-2" }, "트리아지 포지 V2.8.0 · 수집하고 굳히기만")
+              h("p", { className: "block text-center text-[11px] text-[var(--muted)] font-bold mt-2" }, "트리아지 포지 V2.8.1 · 수집하고 굳히기만")
             )
           ),
 
