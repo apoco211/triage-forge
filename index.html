@@ -19,18 +19,39 @@
 :where(code, pre, kbd, samp) {
   font-family: "Optimistic Mono", ui-monospace, monospace;
 }
+</style><style>
+@font-face {
+  font-family: "Optimistic";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("/fonts/OptimisticAI_VF_Optimized.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Optimistic Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/OptimisticMono_W_TextRegular.woff2") format("woff2");
+}
+:where(html) {
+  font-family: "Optimistic", system-ui, sans-serif;
+}
+:where(code, pre, kbd, samp) {
+  font-family: "Optimistic Mono", ui-monospace, monospace;
+}
 </style>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>triage-forge v2.8.3</title>
-  <link rel="manifest" href="./manifest.json?v=2.8.3">
-  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2.8.3">
+  <title>triage-forge v2.8.4</title>
+  <link rel="manifest" href="./manifest.json?v=2.8.4">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2.8.4">
   <meta name="theme-color" content="#d9481f">
   <meta name="apple-mobile-web-app-title" content="triage-forge">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=2.8.3">
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=2.8.3">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=2.8.4">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=2.8.4">
   <script>
     try {
       var _th = localStorage.getItem("triage-theme") || "auto";
@@ -514,7 +535,7 @@
         const [testState, setTestState] = useState("");
 
         const [nowTick, setNowTick] = useState(Date.now());
-        // V2.8.3: 로그인 세션은 로그인 시점부터 1시간 유지. 앱을 날렸다가 다시 켜도 loginExpiresAt이 남아 있으면 로그인 유지.
+        // V2.8.4: 로그인 세션은 로그인 시점부터 1시간 유지. 앱을 날렸다가 다시 켜도 loginExpiresAt이 남아 있으면 로그인 유지.
         const isDriveConnected = Boolean(
           driveCfg?.clientId &&
           driveCfg?.accessToken &&
@@ -532,7 +553,7 @@
         const [answers, setAnswers] = useState([]);
         const [refCards, setRefCards] = useState([]);
         const [vaultItems, setVaultItems] = useState([]);
-        // ===== v2.8.3 인박스(5태그) + 실시간 검증 =====
+        // ===== v2.8.4 인박스(5태그) + 실시간 검증 =====
         const INBOX_TAGS = [
           { key: "idea", label: "💡 아이디어" },
           { key: "question", label: "❓ 질문" },
@@ -618,6 +639,10 @@
           try { return localStorage.getItem("triage-gemini-key") || ""; } catch { return ""; }
         });
         const [geminiLoading, setGeminiLoading] = useState(false);
+        // V2.8.4 GitHub 토큰 로그인 (이 기기에만 저장, 패킷/Drive 기록에 절대 안 들어감)
+        const [githubToken, setGithubToken] = useState(() => { try { return localStorage.getItem("triage-github-token") || ""; } catch { return ""; } });
+        const [showGithubToken, setShowGithubToken] = useState(false);
+        const [githubBusy, setGithubBusy] = useState(false);
 
         // ===== 아이디어 저장고 (유튜브/글/논문/메모) 상태 =====
         const [vaultType, setVaultType] = useState("youtube");
@@ -741,7 +766,7 @@
           }
         };
 
-        // V2.8.3: 토큰이 만료돼도 로그인 세션(1시간)이 남아 있으면 조용히 토큰만 갱신. 팝업 없이 시도.
+        // V2.8.4: 토큰이 만료돼도 로그인 세션(1시간)이 남아 있으면 조용히 토큰만 갱신. 팝업 없이 시도.
         const silentRefreshRef = useRef(false);
         const refreshGoogleTokenSilently = async () => {
           try {
@@ -798,7 +823,7 @@
           try {
             const data = {
               app: "triage-forge",
-              version: "2.8.3",
+              version: "2.8.4",
               exportedAt: new Date().toISOString(),
               topics,
               materials,
@@ -936,7 +961,7 @@
           try {
             const data = {
               app: "triage-forge",
-              version: "2.8.3",
+              version: "2.8.4",
               exportedAt: new Date().toISOString(),
               topics,
               materials,
@@ -979,7 +1004,19 @@
                     if (prev.length === 0) return data.topics;
                     const next = [...prev];
                     for (const tp of data.topics) {
-                      if (!next.some((x) => x.title === tp.title)) next.push(tp);
+                      const _idx = next.findIndex((x) => x.id === tp.id || x.title === tp.title);
+                      if (_idx === -1) { next.push(tp); continue; }
+                      const _local = next[_idx];
+                      const _remoteFav = Date.parse(tp.favoriteUpdatedAt || tp.updatedAt || 0) || 0;
+                      const _localFav = Date.parse(_local.favoriteUpdatedAt || _local.updatedAt || 0) || 0;
+                      const _merged = { ..._local, ...tp, id: _local.id };
+                      if (_remoteFav >= _localFav) { _merged.isFavorite = tp.isFavorite; _merged.favoriteUpdatedAt = tp.favoriteUpdatedAt || _local.favoriteUpdatedAt; }
+                      else { _merged.isFavorite = _local.isFavorite; _merged.favoriteUpdatedAt = _local.favoriteUpdatedAt; }
+                      const _remoteUp = Date.parse(tp.updatedAt || 0) || _remoteFav;
+                      const _localUp = Date.parse(_local.updatedAt || 0) || _localFav;
+                      if (_remoteUp >= _localUp) { _merged.githubRepo = tp.githubRepo || _local.githubRepo || ""; _merged.githubBranch = tp.githubBranch || _local.githubBranch || "main"; _merged.githubPath = tp.githubPath || _local.githubPath || "index.html"; }
+                      else { _merged.githubRepo = _local.githubRepo || ""; _merged.githubBranch = _local.githubBranch || "main"; _merged.githubPath = _local.githubPath || "index.html"; }
+                      next[_idx] = _merged;
                     }
                     return next;
                   });
@@ -1149,7 +1186,7 @@
             }
             if (rDrive && rDrive.length > 0) {
               const cfg = mapRecs(rDrive)[0];
-              // V2.8.3: 백엔드에 남은 오래된 로그인 정보가 기기에 남은 1시간 세션을 덮어서 로그아웃되는 걸 막기
+              // V2.8.4: 백엔드에 남은 오래된 로그인 정보가 기기에 남은 1시간 세션을 덮어서 로그아웃되는 걸 막기
               const _local = triageLoadLocal("triage-drive-settings") || {};
               const _localExp = Number(_local.loginExpiresAt || _local.tokenExpiresAt || 0);
               const _remoteExp = Number(cfg.loginExpiresAt || cfg.tokenExpiresAt || 0);
@@ -1171,7 +1208,7 @@
           const _t = setInterval(() => setNowTick(Date.now()), 30000);
           return () => clearInterval(_t);
         }, []);
-        // V2.8.3: 앱 다시 켰을 때 세션은 남아 있는데 토큰만 만료됐으면 조용히 갱신
+        // V2.8.4: 앱 다시 켰을 때 세션은 남아 있는데 토큰만 만료됐으면 조용히 갱신
         useEffect(() => {
           if (!driveCfg?.clientId || !driveCfg?.accessToken) return;
           if (!driveCfg?.loginExpiresAt || Number(driveCfg.loginExpiresAt) <= Date.now()) return;
@@ -1265,6 +1302,75 @@
         };
         const themeLabel = triageTheme === "auto" ? "🌓 자동" : triageTheme === "dark" ? "🌙 야간" : "☀️ 주간";
 
+        // ===== V2.8.4 GitHub 헬퍼 =====
+        const parseGithubRepo = (tp) => {
+          const raw = String(tp?.githubRepo || "").trim().replace(/^https?:\/\/github\.com\//, "").replace(/\.git$/, "").replace(/\/$/, "");
+          const parts = raw.split("/").filter(Boolean);
+          if (parts.length < 2) return null;
+          return { owner: parts[0], repo: parts[1] };
+        };
+        const buildGithubLinks = (tp) => {
+          const parsed = parseGithubRepo(tp);
+          if (!parsed) return null;
+          const branch = String(tp?.githubBranch || "main").trim() || "main";
+          const pathRaw = String(tp?.githubPath || "index.html").trim() || "index.html";
+          const cleanPath = pathRaw.replace(/^\/+/, "");
+          return {
+            owner: parsed.owner, repo: parsed.repo, branch: branch, path: cleanPath,
+            blobUrl: "https://github.com/" + parsed.owner + "/" + parsed.repo + "/blob/" + branch + "/" + cleanPath,
+            rawUrl: "https://raw.githubusercontent.com/" + parsed.owner + "/" + parsed.repo + "/" + branch + "/" + cleanPath,
+            apiUrl: "https://api.github.com/repos/" + parsed.owner + "/" + parsed.repo + "/contents/" + encodeURIComponent(cleanPath).replace(/%2F/g, "/") + "?ref=" + encodeURIComponent(branch)
+          };
+        };
+        const buildGithubBlock = (tp) => {
+          const links = buildGithubLinks(tp);
+          if (!links) return "";
+          return "[GitHub 최신 코드]" + String.fromCharCode(10) + links.blobUrl + String.fromCharCode(10) + "원본: " + links.rawUrl + String.fromCharCode(10) + "※ 코드가 필요하면 위 링크를 먼저 열어봐. 패킷에 코드 전문은 안 넣었어." + String.fromCharCode(10);
+        };
+        const fetchGithubFileText = async (tp) => {
+          const links = buildGithubLinks(tp);
+          if (!links) throw Error("깃허브 레포가 연결되지 않았어요.");
+          const headers = { Accept: "application/vnd.github.raw" };
+          const tok = String(githubToken || "").trim();
+          if (tok) headers.Authorization = "Bearer " + tok;
+          const res = await fetch(links.apiUrl, { headers: headers });
+          if (res.status === 401 || res.status === 403) throw Error("깃허브 토큰이 필요하거나 권한이 없어요. 비공개 레포면 설정에서 토큰으로 로그인해 주세요.");
+          if (res.status === 404) throw Error("레포나 파일을 찾을 수 없어요. 레포·브랜치·파일 경로를 확인해 주세요.");
+          if (!res.ok) throw Error("깃허브에서 코드를 가져오지 못했어요. (" + res.status + ")");
+          return await res.text();
+        };
+        const downloadGithubTxt = async (tp, opts) => {
+          const silent = opts && opts.silent;
+          try {
+            const text = await fetchGithubFileText(tp);
+            const safeTitle = String(tp.title || "code").replace(/[\\/:*?"<>|]/g, "_").slice(0, 60) || "code";
+            const fileName = safeTitle + "_최신코드.txt";
+            const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url; a.download = fileName;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 3000);
+            return { ok: true };
+          } catch (err) {
+            if (!silent) showToast((err && err.message) || "코드 다운로드 실패");
+            const links = buildGithubLinks(tp);
+            if (links && !silent) { try { window.open(links.rawUrl, "_blank", "noopener"); } catch {} }
+            return { ok: false, error: err };
+          }
+        };
+        const handleContinueCopy = async (tp) => {
+          if (!tp) return;
+          const packet = buildContinuePacket(tp);
+          handleCopy(packet, "이어가기 패킷을 복사했어요.");
+          const links = buildGithubLinks(tp);
+          if (!links) return;
+          setGithubBusy(true);
+          const r = await downloadGithubTxt(tp, { silent: true });
+          setGithubBusy(false);
+          if (r.ok) showToast("이어가기 복사 + 코드 TXT 저장했어요.");
+          else showToast("복사는 됐고, 코드는 못 가져왔어요. 깃허브 링크로 확인해 주세요.");
+        };
         // ===== 패킷 생성기 =====
         const buildContinuePacket = (tp) => {
           if (!tp) return "";
@@ -1272,7 +1378,7 @@
             "이어가기 패킷 — " + tp.title + "\n\n" +
             "[메인맥락 문서]\n" + (tp.driveDocUrl || "아직 Drive 메인문서가 없어요. 앱에서 먼저 연결해 주세요.") + "\n\n" +
             "[Drive 폴더]\n" + (tp.driveFolderUrl || "-") + "\n\n" +
-            "[주제 한 줄] " + tp.title + " — " + (tp.goal || "목표를 아직 적지 않았어요.") + "\n\n" +
+            (buildGithubBlock(tp) ? buildGithubBlock(tp) + String.fromCharCode(10) : "") + "[주제 한 줄] " + tp.title + " — " + (tp.goal || "목표를 아직 적지 않았어요.") + "\n\n" +
             "[결정됨]\n" + (tp.decided || "아직 결정된 내용을 적지 않았어요.") + "\n\n" +
             "[하지 않기로 함]\n" + (tp.notDoing || "-") + "\n\n" +
             "[제약]\n" + (tp.constraints || "-") + "\n\n" +
@@ -1295,7 +1401,7 @@
             "[목표] " + (tp.goal || "-") + "\n\n" +
             "[메인맥락 문서]\n" + (tp.driveDocUrl || "아직 Drive 메인문서가 없어요.") + "\n\n" +
             "[Drive 폴더]\n" + (tp.driveFolderUrl || "-") + "\n\n" +
-            "[지금까지 결정됨]\n" + (tp.decided || "없음") + "\n\n" +
+            (buildGithubBlock(tp) ? buildGithubBlock(tp) + String.fromCharCode(10) : "") + "[지금까지 결정됨]\n" + (tp.decided || "없음") + "\n\n" +
             "[하지 않기로 함]\n" + (tp.notDoing || "-") + "\n\n" +
             "[제약]\n" + (tp.constraints || "-") + "\n\n" +
             "[아직 안 정해진 쟁점]\n" + (tp.openIssues || "-") + "\n\n" +
@@ -1378,7 +1484,7 @@
             thoughts: first ? [{ id: "th-" + Date.now(), text: first, tag: "memo", createdAt: nowMinuteStr() }] : [],
             todos: [],
             status: "논의 중",
-            isFavorite: false,
+            isFavorite: false, favoriteUpdatedAt: "", updatedAt: new Date().toISOString(), githubRepo: "", githubBranch: "main", githubPath: "index.html",
             lastDiscussed: todayStr(),
             createdAt: todayStr(),
             driveSyncFailed: !isDriveConnected,
@@ -1497,7 +1603,7 @@
 
         const toggleTopicFavorite = async (tp) => {
           if (!tp) return;
-          const updated = { ...tp, isFavorite: !tp.isFavorite };
+          const _nowIso = new Date().toISOString(); const updated = { ...tp, isFavorite: !tp.isFavorite, favoriteUpdatedAt: _nowIso, updatedAt: _nowIso };
           setTopics((prev) => prev.map((x) => (x.id === tp.id ? updated : x)));
           showToast(updated.isFavorite ? "즐겨찾기에 추가했어요." : "즐겨찾기에서 해제했어요.");
           if (!isLocalId(tp.id)) {
@@ -2278,7 +2384,7 @@
         };
 
 
-        // ===== v2.8.3 인박스(5태그) =====
+        // ===== v2.8.4 인박스(5태그) =====
         const addInboxItem = () => {
           const txt = (inboxText || "").trim();
           const link = (inboxLink || "").trim();
@@ -2371,7 +2477,7 @@
           showToast("'" + currentTopic.title + "' 주제의 할 일로 보냈어요.");
         };
 
-        // ===== v2.8.3 실시간 검증 (Gemini google_search 그라운딩) =====
+        // ===== v2.8.4 실시간 검증 (Gemini google_search 그라운딩) =====
         const buildVerificationDocText = (v) => {
           if (!v) return "";
           let t = "[실시간 검증 " + (v.createdAt || "") + "]\n";
@@ -2575,7 +2681,7 @@
                 h(
                   "div",
                   { className: "flex items-center gap-2" },
-                  h("span", { className: "bg-[var(--ink)] text-[var(--bg)] text-[11px] font-black px-2.5 py-1 rounded-full tracking-wide" }, "TRIAGE FORGE V2.8.3")
+                  h("span", { className: "bg-[var(--ink)] text-[var(--bg)] text-[11px] font-black px-2.5 py-1 rounded-full tracking-wide" }, "TRIAGE FORGE V2.8.4")
                 ),
                 h(
                   "h1",
@@ -2772,7 +2878,7 @@
                             ),
                             h(
                               "button",
-                              { type: "button", onClick: () => handleCopy(buildContinuePacket(tp), "이어가기 패킷을 복사했어요."), className: "bg-[var(--primary)] text-white rounded-xl py-3 font-black text-sm flex items-center justify-center gap-1" },
+                              { type: "button", onClick: () => handleContinueCopy(tp), className: "bg-[var(--primary)] text-white rounded-xl py-3 font-black text-sm flex items-center justify-center gap-1" },
                               h(Icon, { name: "copy", size: 15 }),
                               " 이어가기 복사"
                             )
@@ -2785,11 +2891,11 @@
                 h(
                   "div",
                   { className: "card p-4 mt-5" },
-                  h("p", { className: "font-black leading-relaxed" }, "트리아지 포지 V2.8.3 업데이트"),
+                  h("p", { className: "font-black leading-relaxed" }, "트리아지 포지 V2.8.4 업데이트"),
                   h(
                     "p",
                     { className: "text-sm leading-relaxed text-[var(--muted)] mt-2" },
-                    "1) 아이디어 저장고 탭 신설: 유튜브·글·논문 링크를 넣으면 내용을 요약·문서화하고, 관련 프로젝트 참고 자료에 자동 연결하거나 미분류로 보관해요.\n2) 할 일 및 내 생각(아이디어) 수정·삭제 기능 완비: 등록한 할 일과 아이디어를 언제든 바로 수정하고 삭제할 수 있어요.\n3) 즐겨찾기(하트): 홈 주제카드 오른쪽 위 하트를 누르면 즐겨찾기가 되고, 즐겨찾기가 위쪽에 먼저, 나머지는 가나다순으로 보여요. 주제탭 선택에서도 같은 순서로 보여요."
+                    "1) 깃허브 연결: 주제카드에 레포·브랜치·파일을 연결하면, 이어가기 패킷에 최신 코드 링크가 같이 들어가요.\n2) 이어가기 복사 + 코드 TXT 자동 저장: 이어가기 버튼을 누르면 패킷이 복사되면서 코드 TXT도 같이 저장돼요. 공개 레포는 토큰 없이, 비공개 레포는 설정에서 토큰으로 로그인하면 돼요.\n3) 즐겨찾기 동기화: 하트를 바꾼 시간 기준으로 아이폰·PC 중 최신 하트로 맞춰요. 같은 Drive에 연결돼 있어야 동기화가 돼요."
                   )
                 )
               ),
@@ -2804,7 +2910,7 @@
                 h("p", { className: "text-sm text-[var(--muted)] mt-1 leading-relaxed" }, "링크나 내용을 넣으면 요약·문서화해서 기존 프로젝트 참고 자료로 자동 연결해요. 맞는 프로젝트가 없으면 미분류로 보관해요."),
 
 
-                // ===== v2.8.3 인박스 카드 (저장고 탭 상단) =====
+                // ===== v2.8.4 인박스 카드 (저장고 탭 상단) =====
                 h(
                   "div",
                   { className: "card p-4 md:p-5 mt-4 border-2 border-[var(--ink)]" },
@@ -2861,7 +2967,7 @@
                   )
                 ),
 
-                // ===== v2.8.3 실시간 검증 카드 =====
+                // ===== v2.8.4 실시간 검증 카드 =====
                 h(
                   "div",
                   { className: "card p-4 md:p-5 mt-4" },
@@ -3323,7 +3429,7 @@
                         ),
                         h(
                           "button",
-                          { type: "button", onClick: () => handleCopy(buildContinuePacket(currentTopic), "이어가기 패킷을 복사했어요."), className: "bg-[var(--primary)] text-white rounded-full px-4 py-2.5 font-black text-sm flex items-center gap-1.5" },
+                          { type: "button", onClick: () => handleContinueCopy(currentTopic), className: "bg-[var(--primary)] text-white rounded-full px-4 py-2.5 font-black text-sm flex items-center gap-1.5" },
                           h(Icon, { name: "copy", size: 15 }),
                           " 이어가기 복사"
                         ),
@@ -3335,6 +3441,28 @@
                         )
                       ),
 
+                      // V2.8.4 GitHub 연결 카드
+                      h(
+                        "div",
+                        { className: "card p-4 mt-4" },
+                        h("p", { className: "font-black text-sm" }, "GitHub 연결 · 작업 레포"),
+                        h("p", { className: "text-xs text-[var(--muted)] mt-1 leading-relaxed" }, "공개 레포는 토큰 없이 돼요. 비공개는 설정에서 토큰으로 로그인해 주세요."),
+                        h("label", { className: "block text-xs font-black mt-3" }, "레포 (owner/repo)"),
+                        h("input", { className: "field mt-1", placeholder: "예: apoco211/builder-a4u", value: currentTopic.githubRepo || "", onChange: (ev) => setTopics((prev) => prev.map((x) => (x.id === currentTopic.id ? { ...x, githubRepo: ev.target.value, updatedAt: new Date().toISOString() } : x))) }),
+                        h(
+                          "div",
+                          { className: "grid grid-cols-2 gap-2 mt-2" },
+                          h("div", null, h("label", { className: "block text-xs font-black" }, "브랜치"), h("input", { className: "field mt-1", placeholder: "main", value: currentTopic.githubBranch || "main", onChange: (ev) => setTopics((prev) => prev.map((x) => (x.id === currentTopic.id ? { ...x, githubBranch: ev.target.value, updatedAt: new Date().toISOString() } : x))) })),
+                          h("div", null, h("label", { className: "block text-xs font-black" }, "파일 경로"), h("input", { className: "field mt-1", placeholder: "index.html", value: currentTopic.githubPath || "index.html", onChange: (ev) => setTopics((prev) => prev.map((x) => (x.id === currentTopic.id ? { ...x, githubPath: ev.target.value, updatedAt: new Date().toISOString() } : x))) }))
+                        ),
+                        h(
+                          "div",
+                          { className: "flex flex-wrap gap-2 mt-3" },
+                          h("button", { type: "button", disabled: !buildGithubLinks(currentTopic), onClick: () => { const _l = buildGithubLinks(currentTopic); if (_l) window.open(_l.blobUrl, "_blank", "noopener"); }, className: "border-2 border-[var(--ink)] rounded-xl px-4 py-2.5 font-black text-sm disabled:opacity-40" }, "GitHub 열기"),
+                          h("button", { type: "button", disabled: !buildGithubLinks(currentTopic) || githubBusy, onClick: async () => { const _r = await downloadGithubTxt(currentTopic); if (_r.ok) showToast("코드 TXT를 저장했어요."); }, className: "bg-[var(--ink)] text-[var(--bg)] rounded-xl px-4 py-2.5 font-black text-sm disabled:opacity-40" }, githubBusy ? "가져오는 중…" : "코드 TXT 저장")
+                        ),
+                        buildGithubLinks(currentTopic) ? h("p", { className: "text-xs text-[var(--muted)] mt-2 [overflow-wrap:anywhere]" }, buildGithubLinks(currentTopic).blobUrl) : null
+                      ),
                       // 메인맥락 카드
                       h(
                         "div",
@@ -4093,13 +4221,32 @@
                   })
                 ),
 
+                // V2.8.4 GitHub 토큰 로그인 카드
+                h(
+                  "div",
+                  { className: "card p-4 mt-4" },
+                  h("p", { className: "font-black text-sm" }, "GitHub 토큰 로그인 (비공개 레포용)"),
+                  h("p", { className: "text-xs text-[var(--muted)] mt-1 leading-relaxed" }, "공개 레포는 토큰 없이 돼요. 비공개 레포만 토큰이 필요해요. 토큰은 이 기기에만 저장되고, 패킷이나 Drive 기록에 절대 안 들어가요."),
+                  h(
+                    "div",
+                    { className: "flex gap-2 mt-2" },
+                    h("input", { className: "field flex-1", type: showGithubToken ? "text" : "password", autoComplete: "off", placeholder: "ghp_ 또는 github_pat_ 토큰 입력", value: githubToken, onChange: (ev) => { setGithubToken(ev.target.value); try { localStorage.setItem("triage-github-token", ev.target.value); } catch {} } }),
+                    h("button", { type: "button", onClick: () => setShowGithubToken(!showGithubToken), className: "border border-[var(--line)] rounded-xl px-3 font-black text-sm shrink-0" }, showGithubToken ? "숨기기" : "보기")
+                  ),
+                  h(
+                    "div",
+                    { className: "flex flex-wrap gap-2 mt-2 items-center" },
+                    h("button", { type: "button", onClick: () => { setGithubToken(""); try { localStorage.removeItem("triage-github-token"); } catch {} showToast("GitHub 토큰을 지웠어요."); }, className: "border border-[var(--line)] rounded-xl px-3 py-2.5 font-black text-sm" }, "토큰 지우기"),
+                    h("span", { className: "text-xs text-[var(--muted)]" }, githubToken ? "토큰 저장됨" : "토큰 없음 · 공개 레포는 그대로 써요")
+                  )
+                ),
                 // 백업/복원 카드
                 h(
                   "div",
                   { className: "card p-4 mt-4" },
                   h("p", { className: "font-black text-sm" }, "백업 · 기기를 바꾸거나 업데이트해도 안 날아가게"),
                   h("p", { className: "text-sm text-[var(--muted)] leading-relaxed mt-1.5" }, "Drive에 연결하면 모든 주제와 저장고 자료가 [triage-forge 백업] 문서에 자동 저장돼요."),
-                  h("p", { className: "text-xs font-bold text-[#7a4a00] bg-[#fff0c8] rounded-lg px-2.5 py-2 mt-2" }, "⚠️ 백업에는 Gemini 키가 평문으로 포함돼요. 백업 파일·백업 문서를 다른 사람과 공유하지 마세요."),
+                  h("p", { className: "text-xs font-bold text-[#7a4a00] bg-[#fff0c8] rounded-lg px-2.5 py-2 mt-2" }, "⚠️ 백업에는 Gemini 키가 평문으로 포함돼요. GitHub 토큰은 백업에 포함되지 않아요. 백업 파일·백업 문서를 다른 사람과 공유하지 마세요."),
                   h(
                     "div",
                     { className: "flex flex-wrap gap-2 mt-3" },
@@ -4204,7 +4351,7 @@
                   )
                 )
               ),
-              h("p", { className: "block text-center text-[11px] text-[var(--muted)] font-bold mt-2" }, "트리아지 포지 V2.8.3 · 수집하고 굳히기만")
+              h("p", { className: "block text-center text-[11px] text-[var(--muted)] font-bold mt-2" }, "트리아지 포지 V2.8.4 · 수집하고 굳히기만")
             )
           ),
 
@@ -4339,4 +4486,4 @@ h(
     }
   </script>
 <script>(function(){var loc=location.href.replace(/#.*$/,"");var ATTR_NAMES=["data-product-id","data-productid","data-product_id","product-id","productid","product_id","data-source-entity-id","source-entity-id","source_entity_id","data-product","data-metadata","data-meta"];var DATASET_KEYS=["productId","productid","product_id","sourceEntityId","sourceentityid","source_entity_id","product","metadata","meta"];function readProductId(value){if(typeof value!=="string"||value.length===0)return null;if(/^[0-9]{6,}$/.test(value))return value;var match=value.match(/(?:product(?:_|-)?id|source(?:_|-)?entity(?:_|-)?id)["'=:\s]+([0-9]{6,})/i);return match?match[1]:null}function extractProductId(start){for(var node=start;node&&node!==document.body;node=node.parentElement){for(var i=0;i<ATTR_NAMES.length;i++){var attrValue=node.getAttribute&&node.getAttribute(ATTR_NAMES[i]);var attrProductId=readProductId(attrValue);if(attrProductId)return attrProductId}var dataset=node.dataset||null;if(dataset){for(var j=0;j<DATASET_KEYS.length;j++){var dataValue=dataset[DATASET_KEYS[j]];var dataProductId=readProductId(dataValue);if(dataProductId)return dataProductId}}}return null}function isInlineMediaSlotElement(node){return !!(node&&node.getAttribute&&node.getAttribute("data-clippy-inline-media-slot")!==null)}function findInlineMediaSlot(start){for(var node=start;node&&node!==document.body;node=node.parentElement){if(isInlineMediaSlotElement(node))return node}return null}function readInlineMediaUrl(node){if(!node)return null;return node.getAttribute&&((node.getAttribute("data-clippy-inline-media-url")||node.getAttribute("data-url")||node.getAttribute("data_url")))||node.href||null}function stripHash(url){return String(url).replace(/#.*$/,"")}function urlsMatch(a,b){if(!a||!b)return false;try{return stripHash(new URL(a,loc).href)===stripHash(new URL(b,loc).href)}catch(_){return stripHash(a)===stripHash(b)}}function isFirstPartyReelUrl(value){try{var url=new URL(value,loc);if(url.protocol!=="https:")return false;var host=url.hostname.toLowerCase();var supported=host==="instagram.com"||host.endsWith(".instagram.com")||host==="facebook.com"||host.endsWith(".facebook.com");return supported&&/\/reels?\//i.test(url.pathname)}catch(_){return false}}function isInlineMediaUrlClick(node,href){var slot=findInlineMediaSlot(node);if(!slot)return false;var slotUrl=readInlineMediaUrl(slot);if(slotUrl)return urlsMatch(href,slotUrl);return isFirstPartyReelUrl(href)}function findDataHref(start){for(var node=start;node&&node!==document.body;node=node.parentElement){if(node.getAttribute){var href=node.getAttribute("data-href")||node.getAttribute("data-url");if(href)return{href:href,node:node}}}return null}var nativeOpen=window.open;window.open=function(url){if(parent!==window&&typeof url==="string"&&/^https?:\/\//.test(url)){parent.postMessage({type:"ecto:usercontent-link-click",href:url},"*");return null}return nativeOpen?nativeOpen.apply(window,arguments):null};document.addEventListener("click",function(e){var target=e.target instanceof Element?e.target:null;if(!target)return;if(parent===window)return;var a=target.closest?target.closest("a[href]"):null;if(a&&a.href&&/^https?:\/\//.test(a.href)&&a.href.replace(/#.*$/,"")!==loc){if(isInlineMediaUrlClick(a,a.href))return;var productId=extractProductId(target)||extractProductId(a);if(productId){e.preventDefault();parent.postMessage({type:"ecto-artifact-link-click",productId:productId},"*");return}e.preventDefault();parent.postMessage({type:"ecto:usercontent-link-click",href:a.href},"*");return}var dataHref=findDataHref(target);if(dataHref&&/^https?:\/\//.test(dataHref.href)&&dataHref.href.replace(/#.*$/,"")!==loc){if(isInlineMediaUrlClick(dataHref.node,dataHref.href))return;e.preventDefault();parent.postMessage({type:"ecto:usercontent-link-click",href:dataHref.href},"*")}},true)})();</script><script>(function(){var FOCUS_TYPE="ecto:artifact-focus-request";var CLOSE_TYPE="ecto:artifact-close-request";function focusArtifactDocument(){var body=document.body;if(!body)return;try{window.focus();}catch(e){}if(!body.hasAttribute("tabindex"))body.setAttribute("tabindex","-1");try{body.focus({preventScroll:true});}catch(e){try{body.focus();}catch(e2){}}}window.addEventListener("message",function(event){if(event.source!==window.parent)return;var data=event.data;if(!data||typeof data!=="object"||data.type!==FOCUS_TYPE)return;if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",focusArtifactDocument,{once:true});return;}focusArtifactDocument();});window.addEventListener("keydown",function(event){if(event.key!=="Escape")return;window.setTimeout(function(){if(event.defaultPrevented)return;window.parent.postMessage({type:CLOSE_TYPE},"*");},0);});})();</script>
-</body></html>
+<script>(function(){var loc=location.href.replace(/#.*$/,"");var ATTR_NAMES=["data-product-id","data-productid","data-product_id","product-id","productid","product_id","data-source-entity-id","source-entity-id","source_entity_id","data-product","data-metadata","data-meta"];var DATASET_KEYS=["productId","productid","product_id","sourceEntityId","sourceentityid","source_entity_id","product","metadata","meta"];function readProductId(value){if(typeof value!=="string"||value.length===0)return null;if(/^[0-9]{6,}$/.test(value))return value;var match=value.match(/(?:product(?:_|-)?id|source(?:_|-)?entity(?:_|-)?id)["'=:\s]+([0-9]{6,})/i);return match?match[1]:null}function extractProductId(start){for(var node=start;node&&node!==document.body;node=node.parentElement){for(var i=0;i<ATTR_NAMES.length;i++){var attrValue=node.getAttribute&&node.getAttribute(ATTR_NAMES[i]);var attrProductId=readProductId(attrValue);if(attrProductId)return attrProductId}var dataset=node.dataset||null;if(dataset){for(var j=0;j<DATASET_KEYS.length;j++){var dataValue=dataset[DATASET_KEYS[j]];var dataProductId=readProductId(dataValue);if(dataProductId)return dataProductId}}}return null}function isInlineMediaSlotElement(node){return !!(node&&node.getAttribute&&node.getAttribute("data-clippy-inline-media-slot")!==null)}function findInlineMediaSlot(start){for(var node=start;node&&node!==document.body;node=node.parentElement){if(isInlineMediaSlotElement(node))return node}return null}function readInlineMediaUrl(node){if(!node)return null;return node.getAttribute&&((node.getAttribute("data-clippy-inline-media-url")||node.getAttribute("data-url")||node.getAttribute("data_url")))||node.href||null}function stripHash(url){return String(url).replace(/#.*$/,"")}function urlsMatch(a,b){if(!a||!b)return false;try{return stripHash(new URL(a,loc).href)===stripHash(new URL(b,loc).href)}catch(_){return stripHash(a)===stripHash(b)}}function isFirstPartyReelUrl(value){try{var url=new URL(value,loc);if(url.protocol!=="https:")return false;var host=url.hostname.toLowerCase();var supported=host==="instagram.com"||host.endsWith(".instagram.com")||host==="facebook.com"||host.endsWith(".facebook.com");return supported&&/\/reels?\//i.test(url.pathname)}catch(_){return false}}function isInlineMediaUrlClick(node,href){var slot=findInlineMediaSlot(node);if(!slot)return false;var slotUrl=readInlineMediaUrl(slot);if(slotUrl)return urlsMatch(href,slotUrl);return isFirstPartyReelUrl(href)}function findDataHref(start){for(var node=start;node&&node!==document.body;node=node.parentElement){if(node.getAttribute){var href=node.getAttribute("data-href")||node.getAttribute("data-url");if(href)return{href:href,node:node}}}return null}var nativeOpen=window.open;window.open=function(url){if(parent!==window&&typeof url==="string"&&/^https?:\/\//.test(url)){parent.postMessage({type:"ecto:usercontent-link-click",href:url},"*");return null}return nativeOpen?nativeOpen.apply(window,arguments):null};document.addEventListener("click",function(e){var target=e.target instanceof Element?e.target:null;if(!target)return;if(parent===window)return;var a=target.closest?target.closest("a[href]"):null;if(a&&a.href&&/^https?:\/\//.test(a.href)&&a.href.replace(/#.*$/,"")!==loc){if(isInlineMediaUrlClick(a,a.href))return;var productId=extractProductId(target)||extractProductId(a);if(productId){e.preventDefault();parent.postMessage({type:"ecto-artifact-link-click",productId:productId},"*");return}e.preventDefault();parent.postMessage({type:"ecto:usercontent-link-click",href:a.href},"*");return}var dataHref=findDataHref(target);if(dataHref&&/^https?:\/\//.test(dataHref.href)&&dataHref.href.replace(/#.*$/,"")!==loc){if(isInlineMediaUrlClick(dataHref.node,dataHref.href))return;e.preventDefault();parent.postMessage({type:"ecto:usercontent-link-click",href:dataHref.href},"*")}},true)})();</script><script>(function(){var FOCUS_TYPE="ecto:artifact-focus-request";var CLOSE_TYPE="ecto:artifact-close-request";function focusArtifactDocument(){var body=document.body;if(!body)return;try{window.focus();}catch(e){}if(!body.hasAttribute("tabindex"))body.setAttribute("tabindex","-1");try{body.focus({preventScroll:true});}catch(e){try{body.focus();}catch(e2){}}}window.addEventListener("message",function(event){if(event.source!==window.parent)return;var data=event.data;if(!data||typeof data!=="object"||data.type!==FOCUS_TYPE)return;if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",focusArtifactDocument,{once:true});return;}focusArtifactDocument();});window.addEventListener("keydown",function(event){if(event.key!=="Escape")return;window.setTimeout(function(){if(event.defaultPrevented)return;window.parent.postMessage({type:CLOSE_TYPE},"*");},0);});})();</script></body></html>
