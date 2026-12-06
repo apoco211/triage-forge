@@ -1,17 +1,36 @@
-<!DOCTYPE html>
-<html lang="ko" data-theme="auto">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>triage-forge v2.7.0</title>
-  <link rel="manifest" href="./manifest.json?v=2.7.0" />
-  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2.7.0" />
-  <meta name="theme-color" content="#d9481f" />
-  <meta name="apple-mobile-web-app-title" content="triage-forge" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=2.7.0" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=2.7.0" />
+<html lang="ko" data-theme="auto"><head><style>
+@font-face {
+  font-family: "Optimistic";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("/fonts/OptimisticAI_VF_Optimized.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Optimistic Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/OptimisticMono_W_TextRegular.woff2") format("woff2");
+}
+:where(html) {
+  font-family: "Optimistic", system-ui, sans-serif;
+}
+:where(code, pre, kbd, samp) {
+  font-family: "Optimistic Mono", ui-monospace, monospace;
+}
+</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>triage-forge v2.8.0</title>
+  <link rel="manifest" href="./manifest.json?v=2.8.0">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2.8.0">
+  <meta name="theme-color" content="#d9481f">
+  <meta name="apple-mobile-web-app-title" content="triage-forge">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=2.8.0">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=2.8.0">
   <script>
     try {
       var _th = localStorage.getItem("triage-theme") || "auto";
@@ -19,8 +38,8 @@
     } catch (e) {}
   </script>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script crossorigin="" src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin="" src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
   <style>
     :root {
       --bg: #f4f1ea;
@@ -509,6 +528,28 @@
         const [answers, setAnswers] = useState([]);
         const [refCards, setRefCards] = useState([]);
         const [vaultItems, setVaultItems] = useState([]);
+        // ===== v2.8.0 인박스(5태그) + 실시간 검증 =====
+        const INBOX_TAGS = [
+          { key: "idea", label: "💡 아이디어" },
+          { key: "question", label: "❓ 질문" },
+          { key: "decision", label: "✅ 결정" },
+          { key: "counter", label: "⚔️ 반론" },
+          { key: "memo", label: "📝 메모" }
+        ];
+        const inboxTagLabel = (k) => (INBOX_TAGS.find((x) => x.key === k) || INBOX_TAGS[0]).label;
+        const [inboxItems, setInboxItems] = useState([]);
+        const [inboxText, setInboxText] = useState("");
+        const [inboxLink, setInboxLink] = useState("");
+        const [inboxTag, setInboxTag] = useState("idea");
+        const [inboxSearch, setInboxSearch] = useState("");
+        const [inboxFilterTag, setInboxFilterTag] = useState("all");
+        const [inboxSuggesting, setInboxSuggesting] = useState(false);
+        const [verifyClaim, setVerifyClaim] = useState("");
+        const [verifyLoading, setVerifyLoading] = useState(false);
+        const [verifyResult, setVerifyResult] = useState(null);
+        const [verifyConclusion, setVerifyConclusion] = useState("부분일치");
+        const [verifyTargetTopicId, setVerifyTargetTopicId] = useState("auto");
+        const [verifyHistory, setVerifyHistory] = useState([]);
 
         const [selectedTopicId, setSelectedTopicId] = useState("");
         const [loading, setLoading] = useState(true);
@@ -559,6 +600,9 @@
         const [pickerFiles, setPickerFiles] = useState([]);
         const [pickerSelected, setPickerSelected] = useState({});
         const [pickerLoading, setPickerLoading] = useState(false);
+        const [pickerTab, setPickerTab] = useState("recent");
+        const [pickerSearch, setPickerSearch] = useState("");
+        const [pickerMime, setPickerMime] = useState("all");
 
         // 할 일 상태 (추가 + 수정 + 삭제 + AI 분류)
         const [todoText, setTodoText] = useState("");
@@ -636,7 +680,7 @@
             await loadGsiScript();
             const tc = window.google.accounts.oauth2.initTokenClient({
               client_id: cid,
-              scope: "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/documents openid email profile",
+              scope: "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/documents openid email profile",
               callback: async (resp) => {
                 try {
                   if (resp?.error) {
@@ -711,13 +755,15 @@
           try {
             const data = {
               app: "triage-forge",
-              version: "2.7.0",
+              version: "2.8.0",
               exportedAt: new Date().toISOString(),
               topics,
               materials,
               rounds,
               answers,
               vault: vaultItems,
+              inbox: inboxItems,
+              verifications: verifyHistory,
               driveSettings: {
                 clientId: driveCfg?.clientId || "",
                 folderId: driveCfg?.folderId || ""
@@ -750,6 +796,8 @@
             if (Array.isArray(data.rounds)) setRounds(data.rounds);
             if (Array.isArray(data.answers)) setAnswers(data.answers);
             if (Array.isArray(data.vault)) setVaultItems(data.vault);
+            if (Array.isArray(data.inbox)) setInboxItems(data.inbox);
+            if (Array.isArray(data.verifications)) setVerifyHistory(data.verifications);
             if (data.driveSettings) {
               const ns = {
                 ...(driveCfg || {}),
@@ -840,13 +888,15 @@
           try {
             const data = {
               app: "triage-forge",
-              version: "2.7.0",
+              version: "2.8.0",
               exportedAt: new Date().toISOString(),
               topics,
               materials,
               rounds,
               answers,
               vault: vaultItems,
+              inbox: inboxItems,
+              verifications: verifyHistory,
               driveSettings: {
                 clientId: driveCfg?.clientId || "",
                 folderId: driveCfg?.folderId || ""
@@ -921,6 +971,24 @@
                     return next;
                   });
                 }
+                if (Array.isArray(data.inbox)) {
+                  setInboxItems((prev) => {
+                    const next = [...prev];
+                    for (const v of data.inbox) {
+                      if (!next.some((x) => x.id === v.id)) next.push(v);
+                    }
+                    return next;
+                  });
+                }
+                if (Array.isArray(data.verifications)) {
+                  setVerifyHistory((prev) => {
+                    const next = [...prev];
+                    for (const v of data.verifications) {
+                      if (!next.some((x) => x.id === v.id)) next.push(v);
+                    }
+                    return next;
+                  });
+                }
                 if (!silent) showToast("Drive 백업에서 복원했어요.");
                 return true;
               }
@@ -957,6 +1025,10 @@
           if (Array.isArray(la) && la.length) setAnswers(la);
           const lv = triageLoadLocal("triage-vault");
           if (Array.isArray(lv) && lv.length) setVaultItems(lv);
+          const li = triageLoadLocal("triage-inbox");
+          if (Array.isArray(li) && li.length) setInboxItems(li);
+          const lvh = triageLoadLocal("triage-verifications");
+          if (Array.isArray(lvh) && lvh.length) setVerifyHistory(lvh);
 
           try {
             const savedDrive = triageLoadLocal("triage-drive-settings");
@@ -1051,13 +1123,15 @@
           if (!isDriveConnected) return;
           if (driveBackupTimer.current) clearTimeout(driveBackupTimer.current);
           driveBackupTimer.current = setTimeout(() => { triageDriveBackupSave(); }, 2000);
-        }, [topics, materials, rounds, answers, vaultItems, isDriveConnected]);
+        }, [topics, materials, rounds, answers, vaultItems, inboxItems, verifyHistory, isDriveConnected]);
 
         useEffect(() => { triageSaveLocal("triage-topics", topics); }, [topics]);
         useEffect(() => { triageSaveLocal("triage-materials", materials); }, [materials]);
         useEffect(() => { triageSaveLocal("triage-rounds", rounds); }, [rounds]);
         useEffect(() => { triageSaveLocal("triage-answers", answers); }, [answers]);
         useEffect(() => { triageSaveLocal("triage-vault", vaultItems); }, [vaultItems]);
+        useEffect(() => { triageSaveLocal("triage-inbox", inboxItems); }, [inboxItems]);
+        useEffect(() => { triageSaveLocal("triage-verifications", verifyHistory); }, [verifyHistory]);
 
         useEffect(() => {
           try { localStorage.setItem("triage-theme", triageTheme); } catch {}
@@ -2048,23 +2122,46 @@
         };
 
         // ===== 관련 문서 피커 =====
-        const openDrivePicker = async () => {
-          if (!isDriveConnected) { showToast("드라이브 연결이 안 돼 있어요."); setTab("settings"); return; }
-          if (!currentTopic?.driveFolderId) { showToast("먼저 Drive 폴더를 만들어 주세요."); return; }
-          setPickerOpen(true);
+        const loadPickerFiles = async (tab, search, mime) => {
+          const useTab = tab || pickerTab || "recent";
+          const useSearch = (search !== undefined ? search : pickerSearch) || "";
+          const useMime = mime || pickerMime || "all";
           setPickerLoading(true);
-          setPickerSelected({});
           try {
-            const q = encodeURIComponent("trashed=false");
-            const j = await driveFetch("/drive/v3/files?q=" + q + "&fields=files(id,name,mimeType,parents,webViewLink,modifiedTime)&orderBy=modifiedTime desc&pageSize=100", driveCfg.accessToken);
+            const parts = ["trashed=false"];
+            if (useTab === "mine") parts.push("'me' in owners");
+            if (useTab === "shared") parts.push("sharedWithMe=true");
+            if (useSearch.trim()) parts.push("name contains '" + useSearch.trim().replace(/'/g, "\'") + "'");
+            if (useMime === "document") parts.push("mimeType='application/vnd.google-apps.document'");
+            if (useMime === "spreadsheet") parts.push("mimeType='application/vnd.google-apps.spreadsheet'");
+            if (useMime === "presentation") parts.push("mimeType='application/vnd.google-apps.presentation'");
+            if (useMime === "pdf") parts.push("mimeType='application/pdf'");
+            if (useMime === "folder") parts.push("mimeType='application/vnd.google-apps.folder'");
+            const q = encodeURIComponent(parts.join(" and "));
+            const j = await driveFetch("/drive/v3/files?q=" + q + "&fields=files(id,name,mimeType,parents,webViewLink,modifiedTime,owners(displayName,emailAddress),shared,createdTime)&orderBy=modifiedTime desc&pageSize=100", driveCfg.accessToken);
             const files = (j?.files || []).filter(
               (f) => !(f.parents || []).includes(currentTopic.driveFolderId) && f.id !== currentTopic.driveDocId && f.name !== "triage-forge 백업"
             );
             setPickerFiles(files);
+            if (useTab === "shared" && files.length === 0) showToast("공유 문서가 비어 보여요. 설정에서 Drive를 다시 연결해 주세요.");
           } catch (err) {
             showToast("Drive 파일 목록 실패: " + (err.message || "").slice(0, 80));
           }
           setPickerLoading(false);
+        };
+        const openDrivePicker = async () => {
+          if (!isDriveConnected) { showToast("드라이브 연결이 안 돼 있어요."); setTab("settings"); return; }
+          if (!currentTopic?.driveFolderId) { showToast("먼저 Drive 폴더를 만들어 주세요."); return; }
+          setPickerOpen(true);
+          setPickerSelected({});
+          await loadPickerFiles(pickerTab, pickerSearch, pickerMime);
+        };
+        const changePickerTab = async (nextTab) => {
+          setPickerTab(nextTab);
+          await loadPickerFiles(nextTab, pickerSearch, pickerMime);
+        };
+        const searchPickerFiles = async () => {
+          await loadPickerFiles(pickerTab, pickerSearch, pickerMime);
         };
 
         const moveSelectedFilesToTopic = async () => {
@@ -2085,6 +2182,219 @@
           } catch (err) {
             showToast("파일 이동 실패: " + (err.message || "").slice(0, 80));
           }
+        };
+
+
+        // ===== v2.8.0 인박스(5태그) =====
+        const addInboxItem = () => {
+          const txt = (inboxText || "").trim();
+          const link = (inboxLink || "").trim();
+          if (!txt && !link) { showToast("인박스에 담을 내용을 먼저 적어 주세요."); return; }
+          const item = {
+            id: "inbox-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+            text: txt || link,
+            link: link || "",
+            tag: inboxTag || "idea",
+            createdAt: nowMinuteStr()
+          };
+          setInboxItems((prev) => [item, ...prev]);
+          setInboxText("");
+          setInboxLink("");
+          showToast("인박스에 담았어요. 태그: " + inboxTagLabel(item.tag));
+        };
+        const suggestInboxTag = async () => {
+          const txt = (inboxText || "").trim();
+          const key = (geminiKey || "").trim();
+          if (!txt) { showToast("태그를 추천받을 내용을 먼저 적어 주세요."); return; }
+          if (!key) { showToast("Gemini API 키가 없어요. 설정에서 키를 넣으면 태그를 추천해 줘요."); return; }
+          setInboxSuggesting(true);
+          try {
+            const prompt = "아래 메모를 읽고 가장 알맞은 태그 1개만 JSON으로 답해줘. 태그는 idea(아이디어), question(질문), decision(결정), counter(반론), memo(메모) 중 하나야. 지어내지 말고 메모 내용만으로 판단해. 출력: {\"tag\":\"idea\"}\n\n메모:\n" + txt.slice(0, 2000);
+            const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(key), {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+            });
+            const j = await res.json().catch(() => ({}));
+            const raw = (((j.candidates || [])[0] || {}).content || {}).parts || [];
+            const textOut = raw.map((p) => p.text || "").join("");
+            const mm = textOut.match(/"(idea|question|decision|counter|memo)"/);
+            if (mm) {
+              setInboxTag(mm[1]);
+              showToast("추천 태그: " + inboxTagLabel(mm[1]) + " — 확인하고 담아 주세요.");
+            } else {
+              showToast("태그를 추천하지 못했어요. 직접 골라 주세요.");
+            }
+          } catch (err) {
+            showToast("태그 추천 실패: " + (err.message || "").slice(0, 60));
+          }
+          setInboxSuggesting(false);
+        };
+        const deleteInboxItem = (id) => {
+          setInboxItems((prev) => prev.filter((x) => x.id !== id));
+          showToast("인박스에서 지웠어요.");
+        };
+        const moveInboxToVault = (item) => {
+          const v = {
+            id: "vault-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+            type: "note",
+            title: (item.text || "인박스 자료").slice(0, 60),
+            summary: item.text || "",
+            link: item.link || "",
+            topicId: "",
+            createdAt: item.createdAt || nowMinuteStr(),
+            keyPoints: [],
+            actionIdeas: [],
+            matchedReason: "인박스에서 저장고로 이동"
+          };
+          setVaultItems((prev) => [v, ...prev]);
+          setInboxItems((prev) => prev.filter((x) => x.id !== item.id));
+          showToast("저장고 미분류로 보냈어요.");
+        };
+        const moveInboxToTopic = (item) => {
+          if (!currentTopic) { showToast("먼저 주제를 만들어 주세요."); return; }
+          const th = {
+            id: "th-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+            text: item.text + (item.link ? "\n링크: " + item.link : ""),
+            tag: item.tag || "idea",
+            createdAt: nowMinuteStr()
+          };
+          const updated = { ...currentTopic, thoughts: [th, ...(currentTopic.thoughts || [])], lastDiscussed: todayStr() };
+          setTopics((prev) => prev.map((x) => (x.id === currentTopic.id ? updated : x)));
+          setInboxItems((prev) => prev.filter((x) => x.id !== item.id));
+          showToast("'" + currentTopic.title + "' 주제의 생각으로 보냈어요.");
+        };
+        const moveInboxToTodo = (item) => {
+          if (!currentTopic) { showToast("먼저 주제를 만들어 주세요."); return; }
+          const td = {
+            id: "todo-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+            title: (item.text || "").slice(0, 80) || "인박스 할 일",
+            status: "todo",
+            createdAt: nowMinuteStr()
+          };
+          const updated = { ...currentTopic, todos: [td, ...(currentTopic.todos || [])], lastDiscussed: todayStr() };
+          setTopics((prev) => prev.map((x) => (x.id === currentTopic.id ? updated : x)));
+          setInboxItems((prev) => prev.filter((x) => x.id !== item.id));
+          showToast("'" + currentTopic.title + "' 주제의 할 일로 보냈어요.");
+        };
+
+        // ===== v2.8.0 실시간 검증 (Gemini google_search 그라운딩) =====
+        const buildVerificationDocText = (v) => {
+          if (!v) return "";
+          let t = "[실시간 검증 " + (v.createdAt || "") + "]\n";
+          t += "주장: " + (v.claim || "") + "\n";
+          t += "결론: " + (v.conclusion || "") + "\n";
+          t += "확인된 출처: " + (v.sources || []).length + "건" + ((v.sources || []).length < 3 ? " (3건 미만 — 있는 만큼만 확인됨)" : "") + "\n";
+          (v.sources || []).forEach((s, i) => {
+            t += "\n[출처" + (i + 1) + "] " + (s.title || "제목 없음") + "\n";
+            t += "링크: " + (s.uri || "-") + "\n";
+            t += "요약: " + (s.summary || "-") + "\n";
+            t += "판정: " + (s.verdict || "-") + "\n";
+          });
+          if (v.note) t += "\n메모: " + v.note + "\n";
+          return t;
+        };
+        const runVerification = async () => {
+          const claim = (verifyClaim || "").trim();
+          const key = (geminiKey || "").trim();
+          if (!claim) { showToast("검증할 주장을 먼저 적어 주세요."); return; }
+          if (!key) { showToast("Gemini API 키를 먼저 입력해 주세요. 설정에서 넣을 수 있어요."); return; }
+          setVerifyLoading(true);
+          setVerifyResult(null);
+          try {
+            const prompt =
+              "너는 사실 검증 비서야. 아래 주장을 검증하고 JSON으로만 답해줘. 지어내지 말고, 검색으로 확인된 내용만 써줘.\n" +
+              "출력 스키마: {\"claim\":\"주장\",\"sources\":[{\"title\":\"출처 제목\",\"summary\":\"이 출처가 주장을 어떻게 말하는지 1~2줄\",\"verdict\":\"일치|부분일치|충돌|확인불가\"}, 3개],\"conclusion\":\"확정|부분일치|충돌|확인불가\",\"note\":\"한 줄 메모\"}\n" +
+              "반드시 sources를 3개 채우려고 없는 출처를 지어내지 말고, 확인된 만큼만 적어줘. 확인이 안 되면 verdict를 확인불가로 해줘.\n\n" +
+              "검증할 주장: " + claim.slice(0, 2000);
+            const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(key), {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                tools: [{ google_search: {} }]
+              })
+            });
+            const j = await res.json().catch(() => ({}));
+            if (j.error) throw Error(j.error.message || "Gemini 오류");
+            const cand = (j.candidates || [])[0] || {};
+            const parts = ((cand.content || {}).parts || []);
+            const textOut = parts.map((p) => p.text || "").join("");
+            const gm = cand.groundingMetadata || {};
+            const chunks = gm.groundingChunks || [];
+            const webSources = chunks.map((c) => c.web || null).filter(Boolean).filter((w) => w.uri);
+            let parsed = null;
+            try {
+              const jm = textOut.match(/\{[\s\S]*\}/);
+              if (jm) parsed = JSON.parse(jm[0]);
+            } catch {}
+            const aiSources = Array.isArray(parsed?.sources) ? parsed.sources : [];
+            const merged = [];
+            for (let i = 0; i < 3; i++) {
+              const a = aiSources[i] || null;
+              const w = webSources[i] || null;
+              if (!a && !w) continue;
+              merged.push({
+                title: (w && w.title) || (a && a.title) || ("출처 " + (i + 1)),
+                uri: (w && w.uri) || "",
+                summary: (a && a.summary) || (w && w.title) || "",
+                verdict: (a && a.verdict) || "확인불가"
+              });
+            }
+            if (merged.length === 0) {
+              const fallback = {
+                id: "verify-" + Date.now(),
+                claim: claim,
+                sources: [],
+                conclusion: "확인불가",
+                note: "검색에서 출처를 확인하지 못했어요. 주장을 더 구체적으로 적어 보세요.",
+                rawText: textOut.slice(0, 2000),
+                createdAt: nowMinuteStr()
+              };
+              setVerifyResult(fallback);
+              setVerifyConclusion("확인불가");
+              showToast("출처를 확인하지 못했어요. 주장을 더 구체적으로 적어 보세요.");
+            } else {
+              const result = {
+                id: "verify-" + Date.now(),
+                claim: claim,
+                sources: merged,
+                conclusion: (parsed && parsed.conclusion) || "부분일치",
+                note: (parsed && parsed.note) || (merged.length < 3 ? "3건 미만으로 확인됐어요. 있는 만큼만 보여줘요." : ""),
+                groundingCount: webSources.length,
+                createdAt: nowMinuteStr()
+              };
+              setVerifyResult(result);
+              setVerifyConclusion(result.conclusion);
+              showToast("검증했어요. 출처 " + merged.length + "건을 비교했어요.");
+            }
+          } catch (err) {
+            showToast("검증 실패: " + (err.message || "").slice(0, 80));
+          }
+          setVerifyLoading(false);
+        };
+        const saveVerificationToDrive = async () => {
+          if (!verifyResult) { showToast("먼저 검증을 실행해 주세요."); return; }
+          const v = { ...verifyResult, conclusion: verifyConclusion || verifyResult.conclusion };
+          const entry = "\n\n---\n[" + nowMinuteStr() + "] [실시간 검증]\n" + buildVerificationDocText(v);
+          try {
+            let target = null;
+            if (verifyTargetTopicId && verifyTargetTopicId !== "auto") target = topics.find((t) => t.id === verifyTargetTopicId) || null;
+            if (!target) target = currentTopic;
+            if (target && isDriveConnected) {
+              await driveAppendEntry(target.title, entry, driveCfg.accessToken, target, driveCfg.folderId);
+              showToast("'" + target.title + "' 메인맥락 문서에 검증 결과를 누적했어요.");
+            } else if (target) {
+              showToast("Drive 미연결이라 문서에는 못 적었어요. 아래 검증 기록에는 저장했어요.");
+            } else {
+              showToast("저장할 주제가 없어서 검증 기록에만 저장했어요.");
+            }
+          } catch (err) {
+            showToast("문서 저장 실패: " + (err.message || "").slice(0, 60));
+          }
+          setVerifyHistory((prev) => [v, ...prev].slice(0, 30));
+          setVerifyResult(v);
+          showToast("검증 기록에 저장했어요.");
         };
 
         const uploadRelatedFile = async (ev) => {
@@ -2122,6 +2432,14 @@
         });
 
         const unclassifiedCount = vaultItems.filter((x) => !x.topicId).length;
+        const filteredInboxItems = inboxItems.filter((it) => {
+          if (inboxFilterTag !== "all" && it.tag !== inboxFilterTag) return false;
+          if (inboxSearch.trim()) {
+            const q = inboxSearch.trim().toLowerCase();
+            if (!((it.text || "").toLowerCase().includes(q) || (it.link || "").toLowerCase().includes(q))) return false;
+          }
+          return true;
+        });
 
         const maskSecret = (val) => (!val ? "입력되지 않았어요" : val.length <= 4 ? "••••" : val.slice(0, 4) + " ••••••••");
 
@@ -2162,7 +2480,7 @@
                 h(
                   "div",
                   { className: "flex items-center gap-2" },
-                  h("span", { className: "bg-[var(--ink)] text-[var(--bg)] text-[11px] font-black px-2.5 py-1 rounded-full tracking-wide" }, "TRIAGE FORGE V2.7")
+                  h("span", { className: "bg-[var(--ink)] text-[var(--bg)] text-[11px] font-black px-2.5 py-1 rounded-full tracking-wide" }, "TRIAGE FORGE V2.8")
                 ),
                 h(
                   "h1",
@@ -2343,7 +2661,7 @@
                 h(
                   "div",
                   { className: "card p-4 mt-5" },
-                  h("p", { className: "font-black leading-relaxed" }, "트리아지 포지 V2.7.0 업데이트"),
+                  h("p", { className: "font-black leading-relaxed" }, "트리아지 포지 V2.8.0 업데이트"),
                   h(
                     "p",
                     { className: "text-sm leading-relaxed text-[var(--muted)] mt-2" },
@@ -2360,6 +2678,129 @@
                 h("p", { className: "text-xs font-black tracking-widest text-[var(--primary)]" }, "IDEA VAULT · 아이디어 저장고"),
                 h("h2", { className: "block overflow-visible text-[25px] font-black leading-[1.3] mt-2" }, "유튜브 · 글 · 논문 자료 저장고"),
                 h("p", { className: "text-sm text-[var(--muted)] mt-1 leading-relaxed" }, "링크나 내용을 넣으면 요약·문서화해서 기존 프로젝트 참고 자료로 자동 연결해요. 맞는 프로젝트가 없으면 미분류로 보관해요."),
+
+
+                // ===== v2.8.0 인박스 카드 (저장고 탭 상단) =====
+                h(
+                  "div",
+                  { className: "card p-4 md:p-5 mt-4 border-2 border-[var(--ink)]" },
+                  h("p", { className: "font-black text-base" }, "📥 인박스 · 분류 전 빠른 캡처 (5태그)"),
+                  h("p", { className: "text-sm text-[var(--muted)] leading-relaxed mt-1" }, "일단 담아두고, 태그로 찾고, 나중에 주제 / 저장고 / 할일로 보내요. 저장고 미분류와는 따로 보관돼요."),
+                  h("label", { className: "block mt-3 text-xs font-black" }, "내용 *"),
+                  h("textarea", { className: "field mt-1 min-h-[72px] text-[14px] leading-relaxed", placeholder: "떠오른 생각, 링크 메모, 검증하고 싶은 주장을 한 번에 적어두세요.", value: inboxText, onChange: (ev) => setInboxText(ev.target.value) }),
+                  h("label", { className: "block mt-3 text-xs font-black" }, "링크 (선택)"),
+                  h("input", { className: "field mt-1", placeholder: "https://…", value: inboxLink, onChange: (ev) => setInboxLink(ev.target.value) }),
+                  h("p", { className: "block mt-3 text-xs font-black" }, "태그 (5개)"),
+                  h(
+                    "div",
+                    { className: "flex flex-wrap gap-1.5 mt-1.5" },
+                    INBOX_TAGS.map((tg) =>
+                      h("button", { key: tg.key, type: "button", onClick: () => setInboxTag(tg.key), className: inboxTag === tg.key ? "chip active" : "chip" }, tg.label)
+                    )
+                  ),
+                  h(
+                    "div",
+                    { className: "grid sm:grid-cols-2 gap-2 mt-4" },
+                    h("button", { type: "button", disabled: inboxSuggesting, onClick: suggestInboxTag, className: "border-2 border-[var(--ink)] rounded-xl py-3 min-h-[48px] font-black text-sm disabled:opacity-50" }, inboxSuggesting ? "태그 추천 중..." : "✨ AI 태그 추천"),
+                    h("button", { type: "button", onClick: addInboxItem, className: "bg-[var(--primary)] text-white rounded-xl py-3 min-h-[48px] font-black text-sm" }, "인박스에 담기")
+                  ),
+                  h(
+                    "div",
+                    { className: "flex gap-2 mt-4" },
+                    h("input", { className: "field flex-1", placeholder: "인박스 검색어", value: inboxSearch, onChange: (ev) => setInboxSearch(ev.target.value) }),
+                    h("select", { className: "field !w-auto text-xs", value: inboxFilterTag, onChange: (ev) => setInboxFilterTag(ev.target.value) }, h("option", { value: "all" }, "전체 태그"), h("option", { value: "idea" }, "💡 아이디어"), h("option", { value: "question" }, "❓ 질문"), h("option", { value: "decision" }, "✅ 결정"), h("option", { value: "counter" }, "⚔️ 반론"), h("option", { value: "memo" }, "📝 메모"))
+                  ),
+                  h("p", { className: "text-xs text-[var(--muted)] font-bold mt-2" }, "인박스 ", filteredInboxItems.length, "개 / 전체 ", inboxItems.length, "개"),
+                  h(
+                    "div",
+                    { className: "grid gap-2 mt-3" },
+                    filteredInboxItems.length === 0
+                      ? h("div", { className: "card p-4" }, h("p", { className: "font-black text-sm" }, "아직 인박스가 비어 있어요."), h("p", { className: "text-sm text-[var(--muted)] mt-1" }, "위에서 내용을 적고 '인박스에 담기'를 눌러보세요."))
+                      : filteredInboxItems.map((it) =>
+                          h(
+                            "article",
+                            { key: it.id, className: "card p-3 border border-[var(--line)]" },
+                            h("div", { className: "flex items-center gap-2 flex-wrap" }, h("span", { className: "text-[11px] font-black px-2.5 py-1 rounded-full bg-[var(--surface-2)]" }, inboxTagLabel(it.tag)), h("span", { className: "text-xs text-[var(--muted)]" }, it.createdAt || "")),
+                            h("p", { className: "text-sm font-bold leading-relaxed mt-2 [overflow-wrap:anywhere]" }, it.text),
+                            it.link ? h("a", { href: it.link, target: "_blank", rel: "noreferrer", className: "block text-xs font-bold text-[var(--primary)] underline mt-1 [overflow-wrap:anywhere]" }, it.link) : null,
+                            h(
+                              "div",
+                              { className: "flex flex-wrap gap-1.5 mt-3" },
+                              h("button", { type: "button", onClick: () => { setVerifyClaim(it.text); showToast("검증 카드에 주장을 넣었어요."); }, className: "chip !py-2 text-xs" }, "🔍 검증으로 보내기"),
+                              h("button", { type: "button", onClick: () => moveInboxToVault(it), className: "chip !py-2 text-xs" }, "📥 저장고로"),
+                              h("button", { type: "button", onClick: () => moveInboxToTopic(it), className: "chip !py-2 text-xs" }, "📁 주제로"),
+                              h("button", { type: "button", onClick: () => moveInboxToTodo(it), className: "chip !py-2 text-xs" }, "✅ 할일로"),
+                              h("button", { type: "button", onClick: () => deleteInboxItem(it.id), className: "chip !py-2 text-xs" }, "🗑️ 삭제")
+                            )
+                          )
+                        )
+                  )
+                ),
+
+                // ===== v2.8.0 실시간 검증 카드 =====
+                h(
+                  "div",
+                  { className: "card p-4 md:p-5 mt-4" },
+                  h("p", { className: "font-black text-base" }, "🔍 실시간 검증 · 자료 3건 비교"),
+                  h("p", { className: "text-sm text-[var(--muted)] leading-relaxed mt-1" }, "같은 Gemini 키로 Google Search 그라운딩을 켜서 확인해요. 새 API 키는 필요 없어요. 출처가 3건 미만이면 있는 만큼만 보여주고, 없는 출처는 지어내지 않아요."),
+                  h("label", { className: "block mt-3 text-xs font-black" }, "검증할 주장 한 줄"),
+                  h("textarea", { className: "field mt-1 min-h-[64px] text-[14px] leading-relaxed", placeholder: "예) 이 기능은 2026년에도 무료로 쓸 수 있다", value: verifyClaim, onChange: (ev) => setVerifyClaim(ev.target.value) }),
+                  h("label", { className: "block mt-3 text-xs font-black" }, "저장할 주제"),
+                  h(
+                    "select",
+                    { className: "field mt-1", value: verifyTargetTopicId, onChange: (ev) => setVerifyTargetTopicId(ev.target.value) },
+                    h("option", { value: "auto" }, "현재 주제 (" + (currentTopic ? currentTopic.title : "주제 없음") + ")"),
+                    topics.map((tp) => h("option", { key: tp.id, value: tp.id }, "📁 " + tp.title))
+                  ),
+                  h("button", { type: "button", disabled: verifyLoading, onClick: runVerification, className: "w-full mt-3 bg-[var(--primary)] text-white rounded-xl py-3.5 min-h-[48px] font-black text-sm disabled:opacity-50" }, verifyLoading ? "실시간으로 검증하고 있어요..." : "🔍 실시간 검증 실행 (3건 비교)"),
+                  verifyResult &&
+                    h(
+                      "div",
+                      { className: "mt-4 border border-[var(--line)] rounded-xl p-3" },
+                      h("p", { className: "font-black text-sm" }, "검증 결과 · 결론: ", verifyResult.conclusion),
+                      h("p", { className: "text-xs text-[var(--muted)] mt-1" }, "주장: ", verifyResult.claim),
+                      verifyResult.note ? h("p", { className: "text-xs font-bold text-[#7a4a00] bg-[#fff0c8] rounded-lg px-2.5 py-2 mt-2" }, verifyResult.note) : null,
+                      h(
+                        "div",
+                        { className: "grid gap-2 mt-3" },
+                        (verifyResult.sources || []).length === 0
+                          ? h("p", { className: "text-sm text-[var(--muted)]" }, "확인된 출처가 없어요. 주장을 더 구체적으로 적어 보세요.")
+                          : (verifyResult.sources || []).map((s, si) =>
+                              h(
+                                "div",
+                                { key: si, className: "border border-[var(--line)] rounded-xl p-3" },
+                                h("p", { className: "font-black text-sm [overflow-wrap:anywhere]" }, "[출처 " + (si + 1) + "] ", s.title || ""),
+                                s.uri ? h("a", { href: s.uri, target: "_blank", rel: "noreferrer", className: "block text-xs font-bold text-[var(--primary)] underline mt-1 [overflow-wrap:anywhere]" }, s.uri) : h("p", { className: "text-xs text-[var(--muted)] mt-1" }, "링크 없음 — Gemini 응답에서 링크를 못 받았어요."),
+                                h("p", { className: "text-sm leading-relaxed mt-1.5 [overflow-wrap:anywhere]" }, s.summary || ""),
+                                h("p", { className: "text-xs font-black mt-1.5" }, "판정: ", s.verdict || "")
+                              )
+                            )
+                      ),
+                      h("p", { className: "block mt-3 text-xs font-black" }, "최종 결론 (직접 바꿀 수 있어요)"),
+                      h(
+                        "select",
+                        { className: "field mt-1", value: verifyConclusion, onChange: (ev) => setVerifyConclusion(ev.target.value) },
+                        h("option", { value: "확정" }, "확정"),
+                        h("option", { value: "부분일치" }, "부분일치"),
+                        h("option", { value: "충돌" }, "충돌"),
+                        h("option", { value: "확인불가" }, "확인불가")
+                      ),
+                      h("button", { type: "button", onClick: saveVerificationToDrive, className: "w-full mt-3 bg-[var(--ink)] text-[var(--bg)] rounded-xl py-3 min-h-[48px] font-black text-sm" }, "📄 메인맥락 문서에 누적 + 기록 저장")
+                    ),
+                  verifyHistory.length > 0 &&
+                    h(
+                      "div",
+                      { className: "mt-4" },
+                      h("p", { className: "font-black text-sm" }, "최근 검증 기록 (", verifyHistory.length, "개)"),
+                      h(
+                        "div",
+                        { className: "grid gap-2 mt-2" },
+                        verifyHistory.slice(0, 3).map((vh) =>
+                          h("div", { key: vh.id, className: "border border-[var(--line)] rounded-xl p-3" }, h("p", { className: "text-sm font-bold [overflow-wrap:anywhere]" }, vh.claim || ""), h("p", { className: "text-xs text-[var(--muted)] mt-1" }, (vh.createdAt || "") + " · 결론: " + (vh.conclusion || "") + " · 출처 " + (vh.sources || []).length + "건"))
+                        )
+                      )
+                    )
+                ),
 
                 // 새 자료 수집 카드
                 h(
@@ -3638,7 +4079,7 @@
                   )
                 )
               ),
-              h("p", { className: "block text-center text-[11px] text-[var(--muted)] font-bold mt-2" }, "트리아지 포지 V2.7.0 · 수집하고 굳히기만")
+              h("p", { className: "block text-center text-[11px] text-[var(--muted)] font-bold mt-2" }, "트리아지 포지 V2.8.0 · 수집하고 굳히기만")
             )
           ),
 
@@ -3694,6 +4135,28 @@
                     h("h2", { className: "font-black text-[20px]" }, "Drive 파일 선택"),
                     h("button", { type: "button", onClick: () => setPickerOpen(false), className: "min-h-[44px] px-3 rounded-xl border border-[var(--line)] font-black text-sm" }, "닫기")
                   ),
+h(
+                    "div",
+                    { className: "flex flex-wrap gap-1.5 mt-3" },
+                    [["recent", "🕒 최신문서"], ["mine", "📁 내 문서"], ["shared", "🤝 공유 문서"]].map(([k, lbl]) =>
+                      h("button", { key: k, type: "button", onClick: () => changePickerTab(k), className: pickerTab === k ? "chip active" : "chip" }, lbl)
+                    )
+                  ),
+                  h("p", { className: "text-[11px] text-[var(--muted)] font-bold mt-2" }, pickerTab === "recent" ? "최근 수정순으로 보여요." : pickerTab === "mine" ? "내가 소유한 문서만 보여요." : "다른 사람이 공유한 문서만 보여요. 비어 보이면 설정에서 Drive를 다시 연결해 주세요."),
+                  h(
+                    "div",
+                    { className: "flex gap-2 mt-2" },
+                    h("input", { className: "field flex-1 text-sm", placeholder: "파일명 검색", value: pickerSearch, onChange: (ev) => setPickerSearch(ev.target.value), onKeyDown: (ev) => { if (ev.key === "Enter") searchPickerFiles(); } }),
+                    h("button", { type: "button", onClick: searchPickerFiles, className: "chip !px-3 font-black" }, "검색")
+                  ),
+                  h(
+                    "div",
+                    { className: "flex flex-wrap gap-1.5 mt-2" },
+                    [["all", "전체"], ["document", "Docs"], ["spreadsheet", "Sheets"], ["presentation", "Slides"], ["pdf", "PDF"], ["folder", "폴더"]].map(([k, lbl]) =>
+                      h("button", { key: k, type: "button", onClick: async () => { setPickerMime(k); await loadPickerFiles(pickerTab, pickerSearch, k); }, className: pickerMime === k ? "chip active" : "chip" }, lbl)
+                    )
+                  ),
+                  h("p", { className: "text-xs font-bold text-[var(--muted)] mt-2" }, "선택 ", Object.keys(pickerSelected).filter((k) => pickerSelected[k]).length, "개 · 목록 ", pickerFiles.length, "개"),
                   pickerLoading
                     ? h("p", { className: "text-sm mt-4" }, "불러오고 있어요...")
                     : h(
@@ -3708,7 +4171,7 @@
                               checked: !!pickerSelected[fl.id],
                               onChange: () => setPickerSelected((prev) => ({ ...prev, [fl.id]: !prev[fl.id] }))
                             }),
-                            h("span", { className: "flex-1 min-w-0 text-sm font-bold [overflow-wrap:anywhere]" }, fl.name)
+                            h("span", { className: "flex-1 min-w-0" }, h("span", { className: "block text-sm font-bold [overflow-wrap:anywhere]" }, fl.name), h("span", { className: "block text-[11px] text-[var(--muted)] mt-0.5" }, ((fl.owners || [])[0] && (fl.owners[0].displayName || "")) + (fl.shared ? " · 공유됨" : "") + (fl.modifiedTime ? " · " + fl.modifiedTime.slice(0, 10) : "")))
                           )
                         )
                       ),
@@ -3750,5 +4213,5 @@
       window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
     }
   </script>
-</body>
-</html>
+<script>(function(){var loc=location.href.replace(/#.*$/,"");var ATTR_NAMES=["data-product-id","data-productid","data-product_id","product-id","productid","product_id","data-source-entity-id","source-entity-id","source_entity_id","data-product","data-metadata","data-meta"];var DATASET_KEYS=["productId","productid","product_id","sourceEntityId","sourceentityid","source_entity_id","product","metadata","meta"];function readProductId(value){if(typeof value!=="string"||value.length===0)return null;if(/^[0-9]{6,}$/.test(value))return value;var match=value.match(/(?:product(?:_|-)?id|source(?:_|-)?entity(?:_|-)?id)["'=:\s]+([0-9]{6,})/i);return match?match[1]:null}function extractProductId(start){for(var node=start;node&&node!==document.body;node=node.parentElement){for(var i=0;i<ATTR_NAMES.length;i++){var attrValue=node.getAttribute&&node.getAttribute(ATTR_NAMES[i]);var attrProductId=readProductId(attrValue);if(attrProductId)return attrProductId}var dataset=node.dataset||null;if(dataset){for(var j=0;j<DATASET_KEYS.length;j++){var dataValue=dataset[DATASET_KEYS[j]];var dataProductId=readProductId(dataValue);if(dataProductId)return dataProductId}}}return null}function isInlineMediaSlotElement(node){return !!(node&&node.getAttribute&&node.getAttribute("data-clippy-inline-media-slot")!==null)}function findInlineMediaSlot(start){for(var node=start;node&&node!==document.body;node=node.parentElement){if(isInlineMediaSlotElement(node))return node}return null}function readInlineMediaUrl(node){if(!node)return null;return node.getAttribute&&((node.getAttribute("data-clippy-inline-media-url")||node.getAttribute("data-url")||node.getAttribute("data_url")))||node.href||null}function stripHash(url){return String(url).replace(/#.*$/,"")}function urlsMatch(a,b){if(!a||!b)return false;try{return stripHash(new URL(a,loc).href)===stripHash(new URL(b,loc).href)}catch(_){return stripHash(a)===stripHash(b)}}function isFirstPartyReelUrl(value){try{var url=new URL(value,loc);if(url.protocol!=="https:")return false;var host=url.hostname.toLowerCase();var supported=host==="instagram.com"||host.endsWith(".instagram.com")||host==="facebook.com"||host.endsWith(".facebook.com");return supported&&/\/reels?\//i.test(url.pathname)}catch(_){return false}}function isInlineMediaUrlClick(node,href){var slot=findInlineMediaSlot(node);if(!slot)return false;var slotUrl=readInlineMediaUrl(slot);if(slotUrl)return urlsMatch(href,slotUrl);return isFirstPartyReelUrl(href)}function findDataHref(start){for(var node=start;node&&node!==document.body;node=node.parentElement){if(node.getAttribute){var href=node.getAttribute("data-href")||node.getAttribute("data-url");if(href)return{href:href,node:node}}}return null}var nativeOpen=window.open;window.open=function(url){if(parent!==window&&typeof url==="string"&&/^https?:\/\//.test(url)){parent.postMessage({type:"ecto:usercontent-link-click",href:url},"*");return null}return nativeOpen?nativeOpen.apply(window,arguments):null};document.addEventListener("click",function(e){var target=e.target instanceof Element?e.target:null;if(!target)return;if(parent===window)return;var a=target.closest?target.closest("a[href]"):null;if(a&&a.href&&/^https?:\/\//.test(a.href)&&a.href.replace(/#.*$/,"")!==loc){if(isInlineMediaUrlClick(a,a.href))return;var productId=extractProductId(target)||extractProductId(a);if(productId){e.preventDefault();parent.postMessage({type:"ecto-artifact-link-click",productId:productId},"*");return}e.preventDefault();parent.postMessage({type:"ecto:usercontent-link-click",href:a.href},"*");return}var dataHref=findDataHref(target);if(dataHref&&/^https?:\/\//.test(dataHref.href)&&dataHref.href.replace(/#.*$/,"")!==loc){if(isInlineMediaUrlClick(dataHref.node,dataHref.href))return;e.preventDefault();parent.postMessage({type:"ecto:usercontent-link-click",href:dataHref.href},"*")}},true)})();</script><script>(function(){var FOCUS_TYPE="ecto:artifact-focus-request";var CLOSE_TYPE="ecto:artifact-close-request";function focusArtifactDocument(){var body=document.body;if(!body)return;try{window.focus();}catch(e){}if(!body.hasAttribute("tabindex"))body.setAttribute("tabindex","-1");try{body.focus({preventScroll:true});}catch(e){try{body.focus();}catch(e2){}}}window.addEventListener("message",function(event){if(event.source!==window.parent)return;var data=event.data;if(!data||typeof data!=="object"||data.type!==FOCUS_TYPE)return;if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",focusArtifactDocument,{once:true});return;}focusArtifactDocument();});window.addEventListener("keydown",function(event){if(event.key!=="Escape")return;window.setTimeout(function(){if(event.defaultPrevented)return;window.parent.postMessage({type:CLOSE_TYPE},"*");},0);});})();</script>
+</body></html>
