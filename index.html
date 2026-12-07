@@ -43,15 +43,15 @@
 </style>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>triage-forge v2.8.5</title>
-  <link rel="manifest" href="./manifest.json?v=2.8.5">
-  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2.8.5">
+  <title>triage-forge v2.8.6</title>
+  <link rel="manifest" href="./manifest.json?v=2.8.6">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2.8.6">
   <meta name="theme-color" content="#d9481f">
   <meta name="apple-mobile-web-app-title" content="triage-forge">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=2.8.5">
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=2.8.5">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=2.8.6">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=2.8.6">
   <script>
     try {
       var _th = localStorage.getItem("triage-theme") || "auto";
@@ -535,7 +535,7 @@
         const [testState, setTestState] = useState("");
 
         const [nowTick, setNowTick] = useState(Date.now());
-        // V2.8.5: 로그인 세션은 로그인 시점부터 1시간 유지. 앱을 날렸다가 다시 켜도 loginExpiresAt이 남아 있으면 로그인 유지.
+        // V2.8.6: 로그인 세션은 로그인 시점부터 1시간 유지. 앱을 날렸다가 다시 켜도 loginExpiresAt이 남아 있으면 로그인 유지.
         const isDriveConnected = Boolean(
           driveCfg?.clientId &&
           driveCfg?.accessToken &&
@@ -553,7 +553,7 @@
         const [answers, setAnswers] = useState([]);
         const [refCards, setRefCards] = useState([]);
         const [vaultItems, setVaultItems] = useState([]);
-        // ===== v2.8.5 인박스(5태그) + 실시간 검증 =====
+        // ===== v2.8.6 인박스(5태그) + 실시간 검증 =====
         const INBOX_TAGS = [
           { key: "idea", label: "💡 아이디어" },
           { key: "question", label: "❓ 질문" },
@@ -639,7 +639,7 @@
           try { return localStorage.getItem("triage-gemini-key") || ""; } catch { return ""; }
         });
         const [geminiLoading, setGeminiLoading] = useState(false);
-        // V2.8.5 GitHub 토큰 로그인 (이 기기에만 저장, 패킷/Drive 기록에 절대 안 들어감)
+        // V2.8.6 GitHub 토큰 로그인 (백업에는 포함, 패킷에는 절대 안 들어감)
         const [githubToken, setGithubToken] = useState(() => { try { return localStorage.getItem("triage-github-token") || ""; } catch { return ""; } });
         const [showGithubToken, setShowGithubToken] = useState(false);
         const [githubBusy, setGithubBusy] = useState(false);
@@ -773,7 +773,7 @@
           }
         };
 
-        // V2.8.5: 토큰이 만료돼도 로그인 세션(1시간)이 남아 있으면 조용히 토큰만 갱신. 팝업 없이 시도.
+        // V2.8.6: 토큰이 만료돼도 로그인 세션(1시간)이 남아 있으면 조용히 토큰만 갱신. 팝업 없이 시도.
         const silentRefreshRef = useRef(false);
         const refreshGoogleTokenSilently = async () => {
           try {
@@ -830,7 +830,7 @@
           try {
             const data = {
               app: "triage-forge",
-              version: "2.8.5",
+              version: "2.8.6",
               exportedAt: new Date().toISOString(),
               topics,
               materials,
@@ -839,7 +839,7 @@
               vault: vaultItems,
               inbox: inboxItems,
               verifications: verifyHistory,
-              geminiKey: geminiKey,
+              geminiKey: geminiKey, githubToken: githubToken, githubPat: githubToken,
               driveSettings: {
                 clientId: driveCfg?.clientId || "",
                 folderId: driveCfg?.folderId || ""
@@ -877,6 +877,7 @@
             if (typeof data.geminiKey === "string" && data.geminiKey.trim()) {
               setGeminiKey(data.geminiKey);
               try { localStorage.setItem("triage-gemini-key", data.geminiKey); } catch {}
+            if (typeof data.githubToken === "string" && data.githubToken.trim()) { setGithubToken(data.githubToken); try { localStorage.setItem("triage-github-token", data.githubToken); } catch {} } else if (typeof data.githubPat === "string" && data.githubPat.trim()) { setGithubToken(data.githubPat); try { localStorage.setItem("triage-github-token", data.githubPat); } catch {} }
             }
             if (data.driveSettings) {
               const ns = {
@@ -968,7 +969,7 @@
           try {
             const data = {
               app: "triage-forge",
-              version: "2.8.5",
+              version: "2.8.6",
               exportedAt: new Date().toISOString(),
               topics,
               materials,
@@ -977,7 +978,7 @@
               vault: vaultItems,
               inbox: inboxItems,
               verifications: verifyHistory,
-              geminiKey: geminiKey,
+              geminiKey: geminiKey, githubToken: githubToken, githubPat: githubToken,
               driveSettings: {
                 clientId: driveCfg?.clientId || "",
                 folderId: driveCfg?.folderId || ""
@@ -1085,6 +1086,7 @@
                 if (typeof data.geminiKey === "string" && data.geminiKey.trim()) {
                   setGeminiKey(data.geminiKey);
                   try { localStorage.setItem("triage-gemini-key", data.geminiKey); } catch {}
+            if (typeof data.githubToken === "string" && data.githubToken.trim()) { setGithubToken(data.githubToken); try { localStorage.setItem("triage-github-token", data.githubToken); } catch {} } else if (typeof data.githubPat === "string" && data.githubPat.trim()) { setGithubToken(data.githubPat); try { localStorage.setItem("triage-github-token", data.githubPat); } catch {} }
                 }
                 if (!silent) showToast("Drive 백업에서 복원했어요.");
                 return true;
@@ -1193,7 +1195,7 @@
             }
             if (rDrive && rDrive.length > 0) {
               const cfg = mapRecs(rDrive)[0];
-              // V2.8.5: 백엔드에 남은 오래된 로그인 정보가 기기에 남은 1시간 세션을 덮어서 로그아웃되는 걸 막기
+              // V2.8.6: 백엔드에 남은 오래된 로그인 정보가 기기에 남은 1시간 세션을 덮어서 로그아웃되는 걸 막기
               const _local = triageLoadLocal("triage-drive-settings") || {};
               const _localExp = Number(_local.loginExpiresAt || _local.tokenExpiresAt || 0);
               const _remoteExp = Number(cfg.loginExpiresAt || cfg.tokenExpiresAt || 0);
@@ -1215,7 +1217,7 @@
           const _t = setInterval(() => setNowTick(Date.now()), 30000);
           return () => clearInterval(_t);
         }, []);
-        // V2.8.5: 앱 다시 켰을 때 세션은 남아 있는데 토큰만 만료됐으면 조용히 갱신
+        // V2.8.6: 앱 다시 켰을 때 세션은 남아 있는데 토큰만 만료됐으면 조용히 갱신
         useEffect(() => {
           if (!driveCfg?.clientId || !driveCfg?.accessToken) return;
           if (!driveCfg?.loginExpiresAt || Number(driveCfg.loginExpiresAt) <= Date.now()) return;
@@ -1309,7 +1311,7 @@
         };
         const themeLabel = triageTheme === "auto" ? "🌓 자동" : triageTheme === "dark" ? "🌙 야간" : "☀️ 주간";
 
-        // ===== V2.8.5 GitHub 헬퍼 =====
+        // ===== V2.8.6 GitHub 헬퍼 =====
         const parseGithubRepo = (tp) => {
           const raw = String(tp?.githubRepo || "").trim().replace(/^https?:\/\/github\.com\//, "").replace(/\.git$/, "").replace(/\/$/, "");
           const parts = raw.split("/").filter(Boolean);
@@ -1378,7 +1380,7 @@
           if (r.ok) showToast("이어가기 복사 + 코드 TXT 저장했어요.");
           else showToast("복사는 됐고, 코드는 못 가져왔어요. 깃허브 링크로 확인해 주세요.");
         };
-        // ===== V2.8.5 GitHub 목록 불러오기 (PAT) =====
+        // ===== V2.8.6 GitHub 목록 불러오기 (PAT) =====
         const loadGithubRepos = async () => {
           const tok = String(githubToken || "").trim();
           if (!tok) { showToast("먼저 설정에서 GitHub 토큰(PAT)을 입력해 주세요."); return []; }
@@ -2449,7 +2451,7 @@
         };
 
 
-        // ===== v2.8.5 인박스(5태그) =====
+        // ===== v2.8.6 인박스(5태그) =====
         const addInboxItem = () => {
           const txt = (inboxText || "").trim();
           const link = (inboxLink || "").trim();
@@ -2542,7 +2544,7 @@
           showToast("'" + currentTopic.title + "' 주제의 할 일로 보냈어요.");
         };
 
-        // ===== v2.8.5 실시간 검증 (Gemini google_search 그라운딩) =====
+        // ===== v2.8.6 실시간 검증 (Gemini google_search 그라운딩) =====
         const buildVerificationDocText = (v) => {
           if (!v) return "";
           let t = "[실시간 검증 " + (v.createdAt || "") + "]\n";
@@ -2746,7 +2748,7 @@
                 h(
                   "div",
                   { className: "flex items-center gap-2" },
-                  h("span", { className: "bg-[var(--ink)] text-[var(--bg)] text-[11px] font-black px-2.5 py-1 rounded-full tracking-wide" }, "TRIAGE FORGE V2.8.5")
+                  h("span", { className: "bg-[var(--ink)] text-[var(--bg)] text-[11px] font-black px-2.5 py-1 rounded-full tracking-wide" }, "TRIAGE FORGE V2.8.6")
                 ),
                 h(
                   "h1",
@@ -2956,11 +2958,11 @@
                 h(
                   "div",
                   { className: "card p-4 mt-5" },
-                  h("p", { className: "font-black leading-relaxed" }, "트리아지 포지 V2.8.5 업데이트"),
+                  h("p", { className: "font-black leading-relaxed" }, "트리아지 포지 V2.8.6 업데이트"),
                   h(
                     "p",
                     { className: "text-sm leading-relaxed text-[var(--muted)] mt-2" },
-                    "1) GitHub 레포 목록 선택: PAT로 내 레포 목록을 불러와서 고르면 돼요. 수동 입력은 없앴어요.\n2) 브랜치·파일도 목록 선택: 레포를 고르면 브랜치 목록이, 브랜치를 고르면 파일 목록이 나와요.\n3) 이어가기 복사 + 코드 TXT 자동 저장, 즐겨찾기 최신 동기화는 그대로 유지돼요. 토큰은 기기에만 저장돼요."
+                    "1) GitHub PAT 백업 포함: 폰에서만 관리하니까 백업에도 같이 저장돼요. 다른 기기에서 복원하면 PAT 다시 안 넣어도 돼요.\n2) 레포·브랜치·파일 목록 선택은 그대로: PAT로 불러온 목록에서 골라요. 수동 입력 없어요.\n3) PAT는 패킷에는 절대 안 들어가요. 백업 파일·백업 문서는 다른 사람과 공유하지 마세요."
                   )
                 )
               ),
@@ -2975,7 +2977,7 @@
                 h("p", { className: "text-sm text-[var(--muted)] mt-1 leading-relaxed" }, "링크나 내용을 넣으면 요약·문서화해서 기존 프로젝트 참고 자료로 자동 연결해요. 맞는 프로젝트가 없으면 미분류로 보관해요."),
 
 
-                // ===== v2.8.5 인박스 카드 (저장고 탭 상단) =====
+                // ===== v2.8.6 인박스 카드 (저장고 탭 상단) =====
                 h(
                   "div",
                   { className: "card p-4 md:p-5 mt-4 border-2 border-[var(--ink)]" },
@@ -3032,7 +3034,7 @@
                   )
                 ),
 
-                // ===== v2.8.5 실시간 검증 카드 =====
+                // ===== v2.8.6 실시간 검증 카드 =====
                 h(
                   "div",
                   { className: "card p-4 md:p-5 mt-4" },
@@ -3506,7 +3508,7 @@
                         )
                       ),
 
-                      // V2.8.5 GitHub 연결 카드 - 목록 선택
+                      // V2.8.6 GitHub 연결 카드 - 목록 선택
                       h(
                         "div",
                         { className: "card p-4 mt-4" },
@@ -4334,12 +4336,12 @@
                   })
                 ),
 
-                // V2.8.5 GitHub 토큰 로그인 카드 (PAT)
+                // V2.8.6 GitHub 토큰 로그인 카드 (PAT)
                 h(
                   "div",
                   { className: "card p-4 mt-4" },
                   h("p", { className: "font-black text-sm" }, "GitHub 토큰 로그인 (PAT)"),
-                  h("p", { className: "text-xs text-[var(--muted)] mt-1 leading-relaxed" }, "PAT를 넣으면 내 레포 목록을 불러와서 선택할 수 있어요. 토큰은 이 기기에만 저장되고, 패킷이나 Drive 기록에 절대 안 들어가요."),
+                  h("p", { className: "text-xs text-[var(--muted)] mt-1 leading-relaxed" }, "PAT를 넣으면 내 레포 목록을 불러와서 선택할 수 있어요. PAT는 백업에 포함돼요. 패킷에는 절대 안 들어가요."),
                   h(
                     "div",
                     { className: "flex gap-2 mt-2" },
@@ -4361,7 +4363,7 @@
                   { className: "card p-4 mt-4" },
                   h("p", { className: "font-black text-sm" }, "백업 · 기기를 바꾸거나 업데이트해도 안 날아가게"),
                   h("p", { className: "text-sm text-[var(--muted)] leading-relaxed mt-1.5" }, "Drive에 연결하면 모든 주제와 저장고 자료가 [triage-forge 백업] 문서에 자동 저장돼요."),
-                  h("p", { className: "text-xs font-bold text-[#7a4a00] bg-[#fff0c8] rounded-lg px-2.5 py-2 mt-2" }, "⚠️ 백업에는 Gemini 키가 평문으로 포함돼요. GitHub 토큰은 백업에 포함되지 않아요. 백업 파일·백업 문서를 다른 사람과 공유하지 마세요."),
+                  h("p", { className: "text-xs font-bold text-[#7a4a00] bg-[#fff0c8] rounded-lg px-2.5 py-2 mt-2" }, "⚠️ 백업에는 Gemini 키와 GitHub PAT가 평문으로 포함돼요. 백업 파일·백업 문서를 다른 사람과 공유하지 마세요. 백업 파일·백업 문서를 다른 사람과 공유하지 마세요."),
                   h(
                     "div",
                     { className: "flex flex-wrap gap-2 mt-3" },
@@ -4466,7 +4468,7 @@
                   )
                 )
               ),
-              h("p", { className: "block text-center text-[11px] text-[var(--muted)] font-bold mt-2" }, "트리아지 포지 V2.8.5 · 수집하고 굳히기만")
+              h("p", { className: "block text-center text-[11px] text-[var(--muted)] font-bold mt-2" }, "트리아지 포지 V2.8.6 · 수집하고 굳히기만")
             )
           ),
 
