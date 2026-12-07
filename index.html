@@ -43,15 +43,15 @@
 </style>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>triage-forge v2.8.4</title>
-  <link rel="manifest" href="./manifest.json?v=2.8.4">
-  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2.8.4">
+  <title>triage-forge v2.8.5</title>
+  <link rel="manifest" href="./manifest.json?v=2.8.5">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2.8.5">
   <meta name="theme-color" content="#d9481f">
   <meta name="apple-mobile-web-app-title" content="triage-forge">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=2.8.4">
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=2.8.4">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=2.8.5">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=2.8.5">
   <script>
     try {
       var _th = localStorage.getItem("triage-theme") || "auto";
@@ -535,7 +535,7 @@
         const [testState, setTestState] = useState("");
 
         const [nowTick, setNowTick] = useState(Date.now());
-        // V2.8.4: 로그인 세션은 로그인 시점부터 1시간 유지. 앱을 날렸다가 다시 켜도 loginExpiresAt이 남아 있으면 로그인 유지.
+        // V2.8.5: 로그인 세션은 로그인 시점부터 1시간 유지. 앱을 날렸다가 다시 켜도 loginExpiresAt이 남아 있으면 로그인 유지.
         const isDriveConnected = Boolean(
           driveCfg?.clientId &&
           driveCfg?.accessToken &&
@@ -553,7 +553,7 @@
         const [answers, setAnswers] = useState([]);
         const [refCards, setRefCards] = useState([]);
         const [vaultItems, setVaultItems] = useState([]);
-        // ===== v2.8.4 인박스(5태그) + 실시간 검증 =====
+        // ===== v2.8.5 인박스(5태그) + 실시간 검증 =====
         const INBOX_TAGS = [
           { key: "idea", label: "💡 아이디어" },
           { key: "question", label: "❓ 질문" },
@@ -639,10 +639,17 @@
           try { return localStorage.getItem("triage-gemini-key") || ""; } catch { return ""; }
         });
         const [geminiLoading, setGeminiLoading] = useState(false);
-        // V2.8.4 GitHub 토큰 로그인 (이 기기에만 저장, 패킷/Drive 기록에 절대 안 들어감)
+        // V2.8.5 GitHub 토큰 로그인 (이 기기에만 저장, 패킷/Drive 기록에 절대 안 들어감)
         const [githubToken, setGithubToken] = useState(() => { try { return localStorage.getItem("triage-github-token") || ""; } catch { return ""; } });
         const [showGithubToken, setShowGithubToken] = useState(false);
         const [githubBusy, setGithubBusy] = useState(false);
+        const [githubRepos, setGithubRepos] = useState([]);
+        const [githubReposLoading, setGithubReposLoading] = useState(false);
+        const [githubReposError, setGithubReposError] = useState("");
+        const [githubBranches, setGithubBranches] = useState([]);
+        const [githubBranchesLoading, setGithubBranchesLoading] = useState(false);
+        const [githubFiles, setGithubFiles] = useState([]);
+        const [githubFilesLoading, setGithubFilesLoading] = useState(false);
 
         // ===== 아이디어 저장고 (유튜브/글/논문/메모) 상태 =====
         const [vaultType, setVaultType] = useState("youtube");
@@ -766,7 +773,7 @@
           }
         };
 
-        // V2.8.4: 토큰이 만료돼도 로그인 세션(1시간)이 남아 있으면 조용히 토큰만 갱신. 팝업 없이 시도.
+        // V2.8.5: 토큰이 만료돼도 로그인 세션(1시간)이 남아 있으면 조용히 토큰만 갱신. 팝업 없이 시도.
         const silentRefreshRef = useRef(false);
         const refreshGoogleTokenSilently = async () => {
           try {
@@ -823,7 +830,7 @@
           try {
             const data = {
               app: "triage-forge",
-              version: "2.8.4",
+              version: "2.8.5",
               exportedAt: new Date().toISOString(),
               topics,
               materials,
@@ -961,7 +968,7 @@
           try {
             const data = {
               app: "triage-forge",
-              version: "2.8.4",
+              version: "2.8.5",
               exportedAt: new Date().toISOString(),
               topics,
               materials,
@@ -1186,7 +1193,7 @@
             }
             if (rDrive && rDrive.length > 0) {
               const cfg = mapRecs(rDrive)[0];
-              // V2.8.4: 백엔드에 남은 오래된 로그인 정보가 기기에 남은 1시간 세션을 덮어서 로그아웃되는 걸 막기
+              // V2.8.5: 백엔드에 남은 오래된 로그인 정보가 기기에 남은 1시간 세션을 덮어서 로그아웃되는 걸 막기
               const _local = triageLoadLocal("triage-drive-settings") || {};
               const _localExp = Number(_local.loginExpiresAt || _local.tokenExpiresAt || 0);
               const _remoteExp = Number(cfg.loginExpiresAt || cfg.tokenExpiresAt || 0);
@@ -1208,7 +1215,7 @@
           const _t = setInterval(() => setNowTick(Date.now()), 30000);
           return () => clearInterval(_t);
         }, []);
-        // V2.8.4: 앱 다시 켰을 때 세션은 남아 있는데 토큰만 만료됐으면 조용히 갱신
+        // V2.8.5: 앱 다시 켰을 때 세션은 남아 있는데 토큰만 만료됐으면 조용히 갱신
         useEffect(() => {
           if (!driveCfg?.clientId || !driveCfg?.accessToken) return;
           if (!driveCfg?.loginExpiresAt || Number(driveCfg.loginExpiresAt) <= Date.now()) return;
@@ -1302,7 +1309,7 @@
         };
         const themeLabel = triageTheme === "auto" ? "🌓 자동" : triageTheme === "dark" ? "🌙 야간" : "☀️ 주간";
 
-        // ===== V2.8.4 GitHub 헬퍼 =====
+        // ===== V2.8.5 GitHub 헬퍼 =====
         const parseGithubRepo = (tp) => {
           const raw = String(tp?.githubRepo || "").trim().replace(/^https?:\/\/github\.com\//, "").replace(/\.git$/, "").replace(/\/$/, "");
           const parts = raw.split("/").filter(Boolean);
@@ -1370,6 +1377,64 @@
           setGithubBusy(false);
           if (r.ok) showToast("이어가기 복사 + 코드 TXT 저장했어요.");
           else showToast("복사는 됐고, 코드는 못 가져왔어요. 깃허브 링크로 확인해 주세요.");
+        };
+        // ===== V2.8.5 GitHub 목록 불러오기 (PAT) =====
+        const loadGithubRepos = async () => {
+          const tok = String(githubToken || "").trim();
+          if (!tok) { showToast("먼저 설정에서 GitHub 토큰(PAT)을 입력해 주세요."); return []; }
+          setGithubReposLoading(true); setGithubReposError("");
+          try {
+            let all = [];
+            for (let _page = 1; _page <= 3; _page++) {
+              const _res = await fetch("https://api.github.com/user/repos?per_page=100&sort=updated&page=" + _page, { headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + tok } });
+              if (_res.status === 401 || _res.status === 403) throw Error("토큰이 만료됐거나 권한이 없어요. PAT를 다시 확인해 주세요.");
+              if (!_res.ok) throw Error("레포 목록을 가져오지 못했어요. (" + _res.status + ")");
+              const _arr = await _res.json();
+              if (!Array.isArray(_arr) || _arr.length === 0) break;
+              all = all.concat(_arr);
+              if (_arr.length < 100) break;
+            }
+            const cleaned = all.map((r) => ({ fullName: r.full_name, name: r.name, owner: (r.owner && r.owner.login) || "", isPrivate: !!r.private, updatedAt: r.updated_at || "", defaultBranch: r.default_branch || "main" }));
+            setGithubRepos(cleaned);
+            showToast("레포 " + cleaned.length + "개를 불러왔어요.");
+            return cleaned;
+          } catch (err) { setGithubReposError((err && err.message) || "레포 목록 실패"); showToast((err && err.message) || "레포 목록 실패"); return []; }
+          finally { setGithubReposLoading(false); }
+        };
+        const loadGithubBranchesFor = async (fullName) => {
+          const _parts = String(fullName || "").split("/").filter(Boolean);
+          if (_parts.length < 2) return [];
+          const tok = String(githubToken || "").trim();
+          const _h = { Accept: "application/vnd.github+json" }; if (tok) _h.Authorization = "Bearer " + tok;
+          setGithubBranchesLoading(true);
+          try {
+            const _res = await fetch("https://api.github.com/repos/" + _parts[0] + "/" + _parts[1] + "/branches?per_page=100", { headers: _h });
+            if (!_res.ok) throw Error("브랜치 목록을 가져오지 못했어요.");
+            const _arr = await _res.json();
+            const names = (Array.isArray(_arr) ? _arr : []).map((b) => b.name).filter(Boolean);
+            setGithubBranches(names);
+            return names;
+          } catch (err) { showToast((err && err.message) || "브랜치 실패"); return []; }
+          finally { setGithubBranchesLoading(false); }
+        };
+        const loadGithubFilesFor = async (fullName, branch) => {
+          const _parts = String(fullName || "").split("/").filter(Boolean);
+          if (_parts.length < 2) return [];
+          const tok = String(githubToken || "").trim();
+          const _h = { Accept: "application/vnd.github+json" }; if (tok) _h.Authorization = "Bearer " + tok;
+          const _br = String(branch || "main").trim() || "main";
+          setGithubFilesLoading(true);
+          try {
+            const _res = await fetch("https://api.github.com/repos/" + _parts[0] + "/" + _parts[1] + "/git/trees/" + encodeURIComponent(_br) + "?recursive=1", { headers: _h });
+            if (!_res.ok) throw Error("파일 목록을 가져오지 못했어요.");
+            const _j = await _res.json();
+            let files = ((_j.tree || []).filter((t) => t.type === "blob").map((t) => t.path).filter(Boolean));
+            files.sort((a, b) => { if (a === "index.html") return -1; if (b === "index.html") return 1; return a.localeCompare(b); });
+            files = files.slice(0, 500);
+            setGithubFiles(files);
+            return files;
+          } catch (err) { showToast((err && err.message) || "파일 목록 실패"); return []; }
+          finally { setGithubFilesLoading(false); }
         };
         // ===== 패킷 생성기 =====
         const buildContinuePacket = (tp) => {
@@ -2384,7 +2449,7 @@
         };
 
 
-        // ===== v2.8.4 인박스(5태그) =====
+        // ===== v2.8.5 인박스(5태그) =====
         const addInboxItem = () => {
           const txt = (inboxText || "").trim();
           const link = (inboxLink || "").trim();
@@ -2477,7 +2542,7 @@
           showToast("'" + currentTopic.title + "' 주제의 할 일로 보냈어요.");
         };
 
-        // ===== v2.8.4 실시간 검증 (Gemini google_search 그라운딩) =====
+        // ===== v2.8.5 실시간 검증 (Gemini google_search 그라운딩) =====
         const buildVerificationDocText = (v) => {
           if (!v) return "";
           let t = "[실시간 검증 " + (v.createdAt || "") + "]\n";
@@ -2681,7 +2746,7 @@
                 h(
                   "div",
                   { className: "flex items-center gap-2" },
-                  h("span", { className: "bg-[var(--ink)] text-[var(--bg)] text-[11px] font-black px-2.5 py-1 rounded-full tracking-wide" }, "TRIAGE FORGE V2.8.4")
+                  h("span", { className: "bg-[var(--ink)] text-[var(--bg)] text-[11px] font-black px-2.5 py-1 rounded-full tracking-wide" }, "TRIAGE FORGE V2.8.5")
                 ),
                 h(
                   "h1",
@@ -2891,11 +2956,11 @@
                 h(
                   "div",
                   { className: "card p-4 mt-5" },
-                  h("p", { className: "font-black leading-relaxed" }, "트리아지 포지 V2.8.4 업데이트"),
+                  h("p", { className: "font-black leading-relaxed" }, "트리아지 포지 V2.8.5 업데이트"),
                   h(
                     "p",
                     { className: "text-sm leading-relaxed text-[var(--muted)] mt-2" },
-                    "1) 깃허브 연결: 주제카드에 레포·브랜치·파일을 연결하면, 이어가기 패킷에 최신 코드 링크가 같이 들어가요.\n2) 이어가기 복사 + 코드 TXT 자동 저장: 이어가기 버튼을 누르면 패킷이 복사되면서 코드 TXT도 같이 저장돼요. 공개 레포는 토큰 없이, 비공개 레포는 설정에서 토큰으로 로그인하면 돼요.\n3) 즐겨찾기 동기화: 하트를 바꾼 시간 기준으로 아이폰·PC 중 최신 하트로 맞춰요. 같은 Drive에 연결돼 있어야 동기화가 돼요."
+                    "1) GitHub 레포 목록 선택: PAT로 내 레포 목록을 불러와서 고르면 돼요. 수동 입력은 없앴어요.\n2) 브랜치·파일도 목록 선택: 레포를 고르면 브랜치 목록이, 브랜치를 고르면 파일 목록이 나와요.\n3) 이어가기 복사 + 코드 TXT 자동 저장, 즐겨찾기 최신 동기화는 그대로 유지돼요. 토큰은 기기에만 저장돼요."
                   )
                 )
               ),
@@ -2910,7 +2975,7 @@
                 h("p", { className: "text-sm text-[var(--muted)] mt-1 leading-relaxed" }, "링크나 내용을 넣으면 요약·문서화해서 기존 프로젝트 참고 자료로 자동 연결해요. 맞는 프로젝트가 없으면 미분류로 보관해요."),
 
 
-                // ===== v2.8.4 인박스 카드 (저장고 탭 상단) =====
+                // ===== v2.8.5 인박스 카드 (저장고 탭 상단) =====
                 h(
                   "div",
                   { className: "card p-4 md:p-5 mt-4 border-2 border-[var(--ink)]" },
@@ -2967,7 +3032,7 @@
                   )
                 ),
 
-                // ===== v2.8.4 실시간 검증 카드 =====
+                // ===== v2.8.5 실시간 검증 카드 =====
                 h(
                   "div",
                   { className: "card p-4 md:p-5 mt-4" },
@@ -3441,19 +3506,67 @@
                         )
                       ),
 
-                      // V2.8.4 GitHub 연결 카드
+                      // V2.8.5 GitHub 연결 카드 - 목록 선택
                       h(
                         "div",
                         { className: "card p-4 mt-4" },
                         h("p", { className: "font-black text-sm" }, "GitHub 연결 · 작업 레포"),
-                        h("p", { className: "text-xs text-[var(--muted)] mt-1 leading-relaxed" }, "공개 레포는 토큰 없이 돼요. 비공개는 설정에서 토큰으로 로그인해 주세요."),
-                        h("label", { className: "block text-xs font-black mt-3" }, "레포 (owner/repo)"),
-                        h("input", { className: "field mt-1", placeholder: "예: apoco211/builder-a4u", value: currentTopic.githubRepo || "", onChange: (ev) => setTopics((prev) => prev.map((x) => (x.id === currentTopic.id ? { ...x, githubRepo: ev.target.value, updatedAt: new Date().toISOString() } : x))) }),
+                        h("p", { className: "text-xs text-[var(--muted)] mt-1 leading-relaxed" }, "수동 입력이 아니에요. PAT로 불러온 목록에서 골라요. 토큰이 없으면 설정에서 먼저 입력해 주세요."),
+                        h(
+                          "div",
+                          { className: "flex flex-wrap gap-2 mt-3 items-center" },
+                          h("button", { type: "button", disabled: githubReposLoading || !githubToken, onClick: loadGithubRepos, className: "bg-[var(--ink)] text-[var(--bg)] rounded-xl px-4 py-2.5 font-black text-sm disabled:opacity-40" }, githubReposLoading ? "불러오는 중…" : "레포 목록 불러오기"),
+                          h("span", { className: "text-xs text-[var(--muted)]" }, githubRepos.length ? "레포 " + githubRepos.length + "개" : (githubToken ? "아직 안 불러왔어요" : "토큰을 먼저 입력해 주세요"))
+                        ),
+                        githubReposError ? h("p", { className: "text-xs font-bold text-[#9a3412] mt-2" }, githubReposError) : null,
+                        h("label", { className: "block text-xs font-black mt-3" }, "레포 선택"),
+                        h(
+                          "select",
+                          {
+                            className: "field mt-1",
+                            value: currentTopic.githubRepo || "",
+                            onChange: (ev) => {
+                              const _v = ev.target.value;
+                              setTopics((prev) => prev.map((x) => (x.id === currentTopic.id ? { ...x, githubRepo: _v, githubBranch: "main", githubPath: "index.html", updatedAt: new Date().toISOString() } : x)));
+                              setGithubBranches([]); setGithubFiles([]);
+                              if (_v) loadGithubBranchesFor(_v);
+                            }
+                          },
+                          h("option", { value: "" }, githubRepos.length ? "레포를 선택해 주세요" : "먼저 레포 목록 불러오기를 눌러 주세요"),
+                          ((currentTopic.githubRepo && !githubRepos.some((r) => r.fullName === currentTopic.githubRepo) ? [{ fullName: currentTopic.githubRepo }] : []).concat(githubRepos)).map((r) => h("option", { key: r.fullName, value: r.fullName }, r.fullName + (r.isPrivate ? " · 비공개" : "")))
+                        ),
                         h(
                           "div",
                           { className: "grid grid-cols-2 gap-2 mt-2" },
-                          h("div", null, h("label", { className: "block text-xs font-black" }, "브랜치"), h("input", { className: "field mt-1", placeholder: "main", value: currentTopic.githubBranch || "main", onChange: (ev) => setTopics((prev) => prev.map((x) => (x.id === currentTopic.id ? { ...x, githubBranch: ev.target.value, updatedAt: new Date().toISOString() } : x))) })),
-                          h("div", null, h("label", { className: "block text-xs font-black" }, "파일 경로"), h("input", { className: "field mt-1", placeholder: "index.html", value: currentTopic.githubPath || "index.html", onChange: (ev) => setTopics((prev) => prev.map((x) => (x.id === currentTopic.id ? { ...x, githubPath: ev.target.value, updatedAt: new Date().toISOString() } : x))) }))
+                          h("div", null,
+                            h("label", { className: "block text-xs font-black" }, "브랜치 선택"),
+                            h("select", {
+                              className: "field mt-1",
+                              value: currentTopic.githubBranch || "main",
+                              onChange: (ev) => {
+                                const _b = ev.target.value;
+                                setTopics((prev) => prev.map((x) => (x.id === currentTopic.id ? { ...x, githubBranch: _b, githubPath: "index.html", updatedAt: new Date().toISOString() } : x)));
+                                setGithubFiles([]);
+                                if (currentTopic.githubRepo) loadGithubFilesFor(currentTopic.githubRepo, _b);
+                              }
+                            },
+                            h("option", { value: "" }, "브랜치를 선택해 주세요"),
+                            ((currentTopic.githubBranch && !githubBranches.includes(currentTopic.githubBranch) ? [currentTopic.githubBranch] : []).concat(githubBranches)).map((b) => h("option", { key: b, value: b }, b))
+                            ),
+                            h("button", { type: "button", disabled: !currentTopic.githubRepo || githubBranchesLoading, onClick: () => loadGithubBranchesFor(currentTopic.githubRepo), className: "text-xs font-black mt-1 underline" }, githubBranchesLoading ? "브랜치 불러오는 중…" : "브랜치 다시 불러오기")
+                          ),
+                          h("div", null,
+                            h("label", { className: "block text-xs font-black" }, "파일 선택"),
+                            h("select", {
+                              className: "field mt-1",
+                              value: currentTopic.githubPath || "index.html",
+                              onChange: (ev) => setTopics((prev) => prev.map((x) => (x.id === currentTopic.id ? { ...x, githubPath: ev.target.value, updatedAt: new Date().toISOString() } : x)))
+                            },
+                            h("option", { value: "" }, "파일을 선택해 주세요"),
+                            ((currentTopic.githubPath && !githubFiles.includes(currentTopic.githubPath) ? [currentTopic.githubPath] : []).concat(githubFiles)).map((f) => h("option", { key: f, value: f }, f))
+                            ),
+                            h("button", { type: "button", disabled: !currentTopic.githubRepo || githubFilesLoading, onClick: () => loadGithubFilesFor(currentTopic.githubRepo, currentTopic.githubBranch || "main"), className: "text-xs font-black mt-1 underline" }, githubFilesLoading ? "파일 불러오는 중…" : "파일 다시 불러오기")
+                          )
                         ),
                         h(
                           "div",
@@ -4221,12 +4334,12 @@
                   })
                 ),
 
-                // V2.8.4 GitHub 토큰 로그인 카드
+                // V2.8.5 GitHub 토큰 로그인 카드 (PAT)
                 h(
                   "div",
                   { className: "card p-4 mt-4" },
-                  h("p", { className: "font-black text-sm" }, "GitHub 토큰 로그인 (비공개 레포용)"),
-                  h("p", { className: "text-xs text-[var(--muted)] mt-1 leading-relaxed" }, "공개 레포는 토큰 없이 돼요. 비공개 레포만 토큰이 필요해요. 토큰은 이 기기에만 저장되고, 패킷이나 Drive 기록에 절대 안 들어가요."),
+                  h("p", { className: "font-black text-sm" }, "GitHub 토큰 로그인 (PAT)"),
+                  h("p", { className: "text-xs text-[var(--muted)] mt-1 leading-relaxed" }, "PAT를 넣으면 내 레포 목록을 불러와서 선택할 수 있어요. 토큰은 이 기기에만 저장되고, 패킷이나 Drive 기록에 절대 안 들어가요."),
                   h(
                     "div",
                     { className: "flex gap-2 mt-2" },
@@ -4236,9 +4349,11 @@
                   h(
                     "div",
                     { className: "flex flex-wrap gap-2 mt-2 items-center" },
-                    h("button", { type: "button", onClick: () => { setGithubToken(""); try { localStorage.removeItem("triage-github-token"); } catch {} showToast("GitHub 토큰을 지웠어요."); }, className: "border border-[var(--line)] rounded-xl px-3 py-2.5 font-black text-sm" }, "토큰 지우기"),
-                    h("span", { className: "text-xs text-[var(--muted)]" }, githubToken ? "토큰 저장됨" : "토큰 없음 · 공개 레포는 그대로 써요")
-                  )
+                    h("button", { type: "button", disabled: githubReposLoading || !githubToken, onClick: loadGithubRepos, className: "bg-[var(--ink)] text-[var(--bg)] rounded-xl px-3 py-2.5 font-black text-sm disabled:opacity-40" }, githubReposLoading ? "불러오는 중…" : "레포 목록 불러오기"),
+                    h("button", { type: "button", onClick: () => { setGithubToken(""); try { localStorage.removeItem("triage-github-token"); } catch {} setGithubRepos([]); showToast("GitHub 토큰을 지웠어요."); }, className: "border border-[var(--line)] rounded-xl px-3 py-2.5 font-black text-sm" }, "토큰 지우기"),
+                    h("span", { className: "text-xs text-[var(--muted)]" }, githubToken ? (githubRepos.length ? "레포 " + githubRepos.length + "개 불러옴" : "토큰 저장됨 · 목록을 불러와 주세요") : "토큰 없음")
+                  ),
+                  githubReposError ? h("p", { className: "text-xs font-bold text-[#9a3412] mt-2" }, githubReposError) : null
                 ),
                 // 백업/복원 카드
                 h(
@@ -4351,7 +4466,7 @@
                   )
                 )
               ),
-              h("p", { className: "block text-center text-[11px] text-[var(--muted)] font-bold mt-2" }, "트리아지 포지 V2.8.4 · 수집하고 굳히기만")
+              h("p", { className: "block text-center text-[11px] text-[var(--muted)] font-bold mt-2" }, "트리아지 포지 V2.8.5 · 수집하고 굳히기만")
             )
           ),
 
