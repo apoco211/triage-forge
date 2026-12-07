@@ -43,15 +43,15 @@
 </style>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>triage-forge v2.8.7</title>
-  <link rel="manifest" href="./manifest.json?v=2.8.7">
-  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2.8.7">
+  <title>triage-forge v2.8.8</title>
+  <link rel="manifest" href="./manifest.json?v=2.8.8">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2.8.8">
   <meta name="theme-color" content="#d9481f">
   <meta name="apple-mobile-web-app-title" content="triage-forge">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=2.8.7">
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=2.8.7">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=2.8.8">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=2.8.8">
   <script>
     try {
       var _th = localStorage.getItem("triage-theme") || "auto";
@@ -535,7 +535,7 @@
         const [testState, setTestState] = useState("");
 
         const [nowTick, setNowTick] = useState(Date.now());
-        // V2.8.7: 로그인 세션은 로그인 시점부터 1시간 유지. 앱을 날렸다가 다시 켜도 loginExpiresAt이 남아 있으면 로그인 유지.
+        // V2.8.8: 로그인 세션은 로그인 시점부터 1시간 유지. 앱을 날렸다가 다시 켜도 loginExpiresAt이 남아 있으면 로그인 유지.
         const isDriveConnected = Boolean(
           driveCfg?.clientId &&
           driveCfg?.accessToken &&
@@ -553,7 +553,7 @@
         const [answers, setAnswers] = useState([]);
         const [refCards, setRefCards] = useState([]);
         const [vaultItems, setVaultItems] = useState([]);
-        // ===== v2.8.7 인박스(5태그) + 실시간 검증 =====
+        // ===== v2.8.8 인박스(5태그) + 실시간 검증 =====
         const INBOX_TAGS = [
           { key: "idea", label: "💡 아이디어" },
           { key: "question", label: "❓ 질문" },
@@ -639,7 +639,7 @@
           try { return localStorage.getItem("triage-gemini-key") || ""; } catch { return ""; }
         });
         const [geminiLoading, setGeminiLoading] = useState(false);
-        // V2.8.7 GitHub 토큰 로그인 (백업에는 포함, 패킷에는 절대 안 들어감)
+        // V2.8.8 GitHub 토큰 로그인 (백업에는 포함, 패킷에는 절대 안 들어감)
         const [githubToken, setGithubToken] = useState(() => { try { return localStorage.getItem("triage-github-token") || ""; } catch { return ""; } });
         const [showGithubToken, setShowGithubToken] = useState(false);
         const [githubBusy, setGithubBusy] = useState(false);
@@ -773,7 +773,7 @@
           }
         };
 
-        // V2.8.7: 토큰이 만료돼도 로그인 세션(1시간)이 남아 있으면 조용히 토큰만 갱신. 팝업 없이 시도.
+        // V2.8.8: 토큰이 만료돼도 로그인 세션(1시간)이 남아 있으면 조용히 토큰만 갱신. 팝업 없이 시도.
         const silentRefreshRef = useRef(false);
         const refreshGoogleTokenSilently = async () => {
           try {
@@ -830,7 +830,7 @@
           try {
             const data = {
               app: "triage-forge",
-              version: "2.8.7",
+              version: "2.8.8",
               exportedAt: new Date().toISOString(),
               topics,
               materials,
@@ -839,7 +839,7 @@
               vault: vaultItems,
               inbox: inboxItems,
               verifications: verifyHistory,
-              geminiKey: geminiKey, githubToken: githubToken, githubPat: githubToken,
+              geminiKey: geminiKey, githubToken: githubToken, githubPat: githubToken, triageTheme: triageTheme,
               driveSettings: {
                 clientId: driveCfg?.clientId || "",
                 folderId: driveCfg?.folderId || ""
@@ -878,6 +878,7 @@
               setGeminiKey(data.geminiKey);
               try { localStorage.setItem("triage-gemini-key", data.geminiKey); } catch {}
             if (typeof data.githubToken === "string" && data.githubToken.trim()) { setGithubToken(data.githubToken); try { localStorage.setItem("triage-github-token", data.githubToken); } catch {} } else if (typeof data.githubPat === "string" && data.githubPat.trim()) { setGithubToken(data.githubPat); try { localStorage.setItem("triage-github-token", data.githubPat); } catch {} }
+            if (typeof data.triageTheme === "string" && data.triageTheme.trim()) { setTriageTheme(data.triageTheme); try { localStorage.setItem("triage-theme", data.triageTheme); } catch {} }
             }
             if (data.driveSettings) {
               const ns = {
@@ -969,7 +970,7 @@
           try {
             const data = {
               app: "triage-forge",
-              version: "2.8.7",
+              version: "2.8.8",
               exportedAt: new Date().toISOString(),
               topics,
               materials,
@@ -978,7 +979,7 @@
               vault: vaultItems,
               inbox: inboxItems,
               verifications: verifyHistory,
-              geminiKey: geminiKey, githubToken: githubToken, githubPat: githubToken,
+              geminiKey: geminiKey, githubToken: githubToken, githubPat: githubToken, triageTheme: triageTheme,
               driveSettings: {
                 clientId: driveCfg?.clientId || "",
                 folderId: driveCfg?.folderId || ""
@@ -1088,6 +1089,8 @@
                   try { localStorage.setItem("triage-gemini-key", data.geminiKey); } catch {}
             if (typeof data.githubToken === "string" && data.githubToken.trim()) { setGithubToken(data.githubToken); try { localStorage.setItem("triage-github-token", data.githubToken); } catch {} } else if (typeof data.githubPat === "string" && data.githubPat.trim()) { setGithubToken(data.githubPat); try { localStorage.setItem("triage-github-token", data.githubPat); } catch {} }
                 }
+                if (typeof data.triageTheme === "string" && data.triageTheme.trim()) { setTriageTheme(data.triageTheme); try { localStorage.setItem("triage-theme", data.triageTheme); } catch {} }
+                if (data.driveSettings && (data.driveSettings.clientId || data.driveSettings.folderId)) { const _ns = { ...(driveCfg || {}), clientId: data.driveSettings.clientId || driveCfg?.clientId || "", folderId: data.driveSettings.folderId || driveCfg?.folderId || "" }; setDriveCfg(_ns); triageSaveLocal("triage-drive-settings", _ns); setClientIdInput((prev) => prev || _ns.clientId); setFolderIdInput((prev) => prev || _ns.folderId || ""); }
                 if (!silent) showToast("Drive 백업에서 복원했어요.");
                 return true;
               }
@@ -1168,9 +1171,14 @@
                   const _remote = next[_idx];
                   const _remoteFav = Date.parse(_remote.favoriteUpdatedAt || _remote.updatedAt || 0) || 0;
                   const _localFav = Date.parse(_local.favoriteUpdatedAt || _local.updatedAt || 0) || 0;
-                  const _merged = { ..._remote };
+                  const _remoteUp = Date.parse(_remote.updatedAt || 0) || _remoteFav;
+                  const _localUp = Date.parse(_local.updatedAt || 0) || _localFav;
+                  const _merged = _localUp >= _remoteUp ? { ..._remote, ..._local } : { ..._local, ..._remote };
+                  _merged.id = _remote.id;
                   if (_localFav >= _remoteFav) { _merged.isFavorite = _local.isFavorite; _merged.favoriteUpdatedAt = _local.favoriteUpdatedAt || _remote.favoriteUpdatedAt; }
                   else { _merged.isFavorite = _remote.isFavorite; _merged.favoriteUpdatedAt = _remote.favoriteUpdatedAt || _local.favoriteUpdatedAt; }
+                  if (_localUp >= _remoteUp) { _merged.githubRepo = _local.githubRepo || _remote.githubRepo || ""; _merged.githubBranch = _local.githubBranch || _remote.githubBranch || "main"; _merged.githubPath = _local.githubPath || _remote.githubPath || "index.html"; }
+                  else { _merged.githubRepo = _remote.githubRepo || _local.githubRepo || ""; _merged.githubBranch = _remote.githubBranch || _local.githubBranch || "main"; _merged.githubPath = _remote.githubPath || _local.githubPath || "index.html"; }
                   next[_idx] = _merged;
                 }
                 return next;
@@ -1206,7 +1214,7 @@
             }
             if (rDrive && rDrive.length > 0) {
               const cfg = mapRecs(rDrive)[0];
-              // V2.8.7: 백엔드에 남은 오래된 로그인 정보가 기기에 남은 1시간 세션을 덮어서 로그아웃되는 걸 막기
+              // V2.8.8: 백엔드에 남은 오래된 로그인 정보가 기기에 남은 1시간 세션을 덮어서 로그아웃되는 걸 막기
               const _local = triageLoadLocal("triage-drive-settings") || {};
               const _localExp = Number(_local.loginExpiresAt || _local.tokenExpiresAt || 0);
               const _remoteExp = Number(cfg.loginExpiresAt || cfg.tokenExpiresAt || 0);
@@ -1228,7 +1236,7 @@
           const _t = setInterval(() => setNowTick(Date.now()), 30000);
           return () => clearInterval(_t);
         }, []);
-        // V2.8.7: 앱 다시 켰을 때 세션은 남아 있는데 토큰만 만료됐으면 조용히 갱신
+        // V2.8.8: 앱 다시 켰을 때 세션은 남아 있는데 토큰만 만료됐으면 조용히 갱신
         useEffect(() => {
           if (!driveCfg?.clientId || !driveCfg?.accessToken) return;
           if (!driveCfg?.loginExpiresAt || Number(driveCfg.loginExpiresAt) <= Date.now()) return;
@@ -1256,7 +1264,7 @@
           if (!isDriveConnected) return;
           if (driveBackupTimer.current) clearTimeout(driveBackupTimer.current);
           driveBackupTimer.current = setTimeout(() => { triageDriveBackupSave(); }, 2000);
-        }, [topics, materials, rounds, answers, vaultItems, inboxItems, verifyHistory, isDriveConnected]);
+        }, [topics, materials, rounds, answers, vaultItems, inboxItems, verifyHistory, geminiKey, githubToken, triageTheme, driveCfg, isDriveConnected]);
 
         useEffect(() => { triageSaveLocal("triage-topics", topics); }, [topics]);
         useEffect(() => { triageSaveLocal("triage-materials", materials); }, [materials]);
@@ -1322,7 +1330,7 @@
         };
         const themeLabel = triageTheme === "auto" ? "🌓 자동" : triageTheme === "dark" ? "🌙 야간" : "☀️ 주간";
 
-        // ===== V2.8.7 GitHub 헬퍼 =====
+        // ===== V2.8.8 GitHub 헬퍼 =====
         const parseGithubRepo = (tp) => {
           const raw = String(tp?.githubRepo || "").trim().replace(/^https?:\/\/github\.com\//, "").replace(/\.git$/, "").replace(/\/$/, "");
           const parts = raw.split("/").filter(Boolean);
@@ -1391,7 +1399,7 @@
           if (r.ok) showToast("이어가기 복사 + 코드 TXT 저장했어요.");
           else showToast("복사는 됐고, 코드는 못 가져왔어요. 깃허브 링크로 확인해 주세요.");
         };
-        // ===== V2.8.7 GitHub 목록 불러오기 (PAT) =====
+        // ===== V2.8.8 GitHub 목록 불러오기 (PAT) =====
         const loadGithubRepos = async () => {
           const tok = String(githubToken || "").trim();
           if (!tok) { showToast("먼저 설정에서 GitHub 토큰(PAT)을 입력해 주세요."); return []; }
@@ -2462,7 +2470,7 @@
         };
 
 
-        // ===== v2.8.7 인박스(5태그) =====
+        // ===== v2.8.8 인박스(5태그) =====
         const addInboxItem = () => {
           const txt = (inboxText || "").trim();
           const link = (inboxLink || "").trim();
@@ -2555,7 +2563,7 @@
           showToast("'" + currentTopic.title + "' 주제의 할 일로 보냈어요.");
         };
 
-        // ===== v2.8.7 실시간 검증 (Gemini google_search 그라운딩) =====
+        // ===== v2.8.8 실시간 검증 (Gemini google_search 그라운딩) =====
         const buildVerificationDocText = (v) => {
           if (!v) return "";
           let t = "[실시간 검증 " + (v.createdAt || "") + "]\n";
@@ -2759,7 +2767,7 @@
                 h(
                   "div",
                   { className: "flex items-center gap-2" },
-                  h("span", { className: "bg-[var(--ink)] text-[var(--bg)] text-[11px] font-black px-2.5 py-1 rounded-full tracking-wide" }, "TRIAGE FORGE V2.8.7")
+                  h("span", { className: "bg-[var(--ink)] text-[var(--bg)] text-[11px] font-black px-2.5 py-1 rounded-full tracking-wide" }, "TRIAGE FORGE V2.8.8")
                 ),
                 h(
                   "h1",
@@ -2969,11 +2977,11 @@
                 h(
                   "div",
                   { className: "card p-4 mt-5" },
-                  h("p", { className: "font-black leading-relaxed" }, "트리아지 포지 V2.8.7 업데이트"),
+                  h("p", { className: "font-black leading-relaxed" }, "트리아지 포지 V2.8.8 업데이트"),
                   h(
                     "p",
                     { className: "text-sm leading-relaxed text-[var(--muted)] mt-2" },
-                    "1) 하트 유지 수정: 빌드할 때마다 하트가 풀리던 거 고쳤어요. 백엔드에서 불러온 오래된 하트 정보가 새 하트를 덮지 않게, 하트 변경 시간(favoriteUpdatedAt)이 더 최신인 쪽을 남겨요."
+                    "1) 모든 세팅 양방향 동기화: 폰·PC 어디서 바꿔도 그대로 넘어가요. 레포·브랜치·파일, 하트, Gemini 키, GitHub PAT, Drive 폴더, 테마까지 최신 시간 기준으로 합쳐요. 바꾸기만 하면 Drive 백업에 바로 저장돼요."
                   )
                 )
               ),
@@ -2988,7 +2996,7 @@
                 h("p", { className: "text-sm text-[var(--muted)] mt-1 leading-relaxed" }, "링크나 내용을 넣으면 요약·문서화해서 기존 프로젝트 참고 자료로 자동 연결해요. 맞는 프로젝트가 없으면 미분류로 보관해요."),
 
 
-                // ===== v2.8.7 인박스 카드 (저장고 탭 상단) =====
+                // ===== v2.8.8 인박스 카드 (저장고 탭 상단) =====
                 h(
                   "div",
                   { className: "card p-4 md:p-5 mt-4 border-2 border-[var(--ink)]" },
@@ -3045,7 +3053,7 @@
                   )
                 ),
 
-                // ===== v2.8.7 실시간 검증 카드 =====
+                // ===== v2.8.8 실시간 검증 카드 =====
                 h(
                   "div",
                   { className: "card p-4 md:p-5 mt-4" },
@@ -3519,7 +3527,7 @@
                         )
                       ),
 
-                      // V2.8.7 GitHub 연결 카드 - 목록 선택
+                      // V2.8.8 GitHub 연결 카드 - 목록 선택
                       h(
                         "div",
                         { className: "card p-4 mt-4" },
@@ -4347,7 +4355,7 @@
                   })
                 ),
 
-                // V2.8.7 GitHub 토큰 로그인 카드 (PAT)
+                // V2.8.8 GitHub 토큰 로그인 카드 (PAT)
                 h(
                   "div",
                   { className: "card p-4 mt-4" },
@@ -4479,7 +4487,7 @@
                   )
                 )
               ),
-              h("p", { className: "block text-center text-[11px] text-[var(--muted)] font-bold mt-2" }, "트리아지 포지 V2.8.7 · 수집하고 굳히기만")
+              h("p", { className: "block text-center text-[11px] text-[var(--muted)] font-bold mt-2" }, "트리아지 포지 V2.8.8 · 수집하고 굳히기만")
             )
           ),
 
