@@ -43,15 +43,15 @@
 </style>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>triage-forge v2.8.8</title>
-  <link rel="manifest" href="./manifest.json?v=2.8.8">
-  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2.8.8">
+  <title>triage-forge v2.9.0</title>
+  <link rel="manifest" href="./manifest.json?v=2.9.0">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2.9.0">
   <meta name="theme-color" content="#d9481f">
   <meta name="apple-mobile-web-app-title" content="triage-forge">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=2.8.8">
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=2.8.8">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=2.9.0">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=2.9.0">
   <script>
     try {
       var _th = localStorage.getItem("triage-theme") || "auto";
@@ -277,6 +277,27 @@
         { key: "note", label: "메모/기타" }
       ];
 
+      // ===== v2.9.0 Daily-Todo(Todoist) 내보내기 =====
+      // Daily-Todo와 같은 워커를 씁니다. 워커는 Todoist v1 API를 그대로 통과시키고 CORS가 열려 있어
+      // 새 서버·새 키 없이 이 파일에서 바로 호출할 수 있습니다.
+      const TODOIST_PROXY = "https://todoist-proxy.apoco211.workers.dev";
+      const TODOIST_LABEL = "triage";
+
+      // Todoist 할 일의 설명(description)에 출처·맥락을 남깁니다.
+      // Daily-Todo는 "왜 하는지"를 저장하지 않으므로, 이 설명이 유일한 맥락 연결고리입니다.
+      function buildTodoistDescription(topic, todo) {
+        if (!topic) return "";
+        const clipped = (v, n) => String(v || "").trim().slice(0, n);
+        const lines = [
+          "[triage-forge] 주제: " + clipped(topic.title, 120),
+          clipped(topic.goal, 200) ? "[목표] " + clipped(topic.goal, 200) : "",
+          clipped(topic.decided, 300) ? "[결정] " + clipped(topic.decided, 300) : "",
+          todo && todo.doneWhen ? "[완료 조건] " + clipped(todo.doneWhen, 200) : "",
+          topic.driveDocUrl ? "[맥락문서] " + topic.driveDocUrl : ""
+        ];
+        return lines.filter(Boolean).join("\n");
+      }
+
       function vaultTypeLabel(t) {
         if (t === "youtube") return "유튜브";
         if (t === "article") return "글/아티클";
@@ -351,8 +372,17 @@
         }
       }
 
-      // ===== 백엔드 records API (선택적 폴백) =====
+      // ===== 백엔드 records API (정적 호스팅에서는 꺼 둡니다) =====
+      // GitHub Pages 에는 `actions` 백엔드가 없어서 POST 마다 405가 났습니다(주제·설정 저장마다 조용한 실패).
+      // 백엔드가 실제로 생기기 전까지 네트워크 호출을 하지 않도록 꺼 두고, 호출부는 그대로 안전하게 동작합니다.
+      // - records.list  → 빈 목록 (기기 localStorage 가 유일한 저장소)
+      // - 그 외         → null (호출부의 `created?.id` 같은 분기가 그대로 건너뜀)
+      const BACKEND_RECORDS_ENABLED = false;
       async function apiRecords(action, args) {
+        if (!BACKEND_RECORDS_ENABLED) {
+          if (action === "records.list") return { records: [] };
+          return null;
+        }
         const t = await fetch("actions", {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -651,6 +681,12 @@
         const [githubFiles, setGithubFiles] = useState([]);
         const [githubFilesLoading, setGithubFilesLoading] = useState(false);
 
+        // v2.9.0 Todoist API 토큰 (📤 Daily-Todo 내보내기)
+        // 보안: 이 토큰은 localStorage("triage-todoist-token")에만 두고, Drive 백업·JSON 내보내기에는 넣지 않습니다.
+        const [todoistToken, setTodoistToken] = useState(() => { try { return localStorage.getItem("triage-todoist-token") || ""; } catch { return ""; } });
+        const [showTodoistToken, setShowTodoistToken] = useState(false);
+        const [todoistBusyId, setTodoistBusyId] = useState(null);
+
         // ===== 아이디어 저장고 (유튜브/글/논문/메모) 상태 =====
         const [vaultType, setVaultType] = useState("youtube");
         const [vaultUrl, setVaultUrl] = useState("");
@@ -830,7 +866,7 @@
           try {
             const data = {
               app: "triage-forge",
-              version: "2.8.8",
+              version: "2.9.0",
               exportedAt: new Date().toISOString(),
               topics,
               materials,
@@ -839,6 +875,7 @@
               vault: vaultItems,
               inbox: inboxItems,
               verifications: verifyHistory,
+              // 주의: Todoist 토큰(triage-todoist-token)은 보안상 백업에 넣지 않습니다. 기기 localStorage에만 남깁니다.
               geminiKey: geminiKey, githubToken: githubToken, githubPat: githubToken, triageTheme: triageTheme,
               driveSettings: {
                 clientId: driveCfg?.clientId || "",
@@ -970,7 +1007,7 @@
           try {
             const data = {
               app: "triage-forge",
-              version: "2.8.8",
+              version: "2.9.0",
               exportedAt: new Date().toISOString(),
               topics,
               materials,
@@ -979,6 +1016,7 @@
               vault: vaultItems,
               inbox: inboxItems,
               verifications: verifyHistory,
+              // 주의: Todoist 토큰(triage-todoist-token)은 보안상 백업에 넣지 않습니다. 기기 localStorage에만 남깁니다.
               geminiKey: geminiKey, githubToken: githubToken, githubPat: githubToken, triageTheme: triageTheme,
               driveSettings: {
                 clientId: driveCfg?.clientId || "",
@@ -1929,6 +1967,92 @@
           }
         };
 
+        // ===== v2.9.0 할 일 → Daily-Todo(Todoist) 보내기 / 되돌리기 =====
+        const todoistErrorText = (status) => {
+          if (status === 401 || status === 403) return "Todoist 토큰이 맞는지 확인해 주세요. (설정 → Todoist API 토큰)";
+          if (status === 404) return "Todoist에서 그 할 일을 찾지 못했어요. 이미 지워졌을 수 있어요.";
+          if (status === 429) return "Todoist 요청이 너무 많아요. 잠시 뒤 다시 눌러 주세요.";
+          return "Daily-Todo 전송 실패 (" + status + ")";
+        };
+
+        const sendTodoToDaily = async (todo) => {
+          if (!currentTopic || !todo || todo.sentTaskId) return;
+          const tok = (todoistToken || "").trim();
+          if (!tok) {
+            showToast("설정에서 Todoist API 토큰을 먼저 넣어 주세요.");
+            setTab("settings");
+            return;
+          }
+          setTodoistBusyId(todo.id);
+          try {
+            const res = await fetch(TODOIST_PROXY + "/api/v1/tasks", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
+              body: JSON.stringify({
+                content: todo.title,
+                description: buildTodoistDescription(currentTopic, todo),
+                labels: [TODOIST_LABEL],
+                priority: 1,
+                due_string: "today",
+                due_lang: "ko"
+              })
+            });
+            if (!res.ok) {
+              if (res.status === 401 || res.status === 403) setTab("settings");
+              showToast(todoistErrorText(res.status));
+              return;
+            }
+            const created = await res.json().catch(() => null);
+            if (!created || !created.id) {
+              showToast("Todoist 응답을 읽지 못했어요. Todoist 앱에서 생겼는지 확인해 주세요.");
+              return;
+            }
+            const topicId = currentTopic.id;
+            setTopics((prev) => prev.map((tp) => tp.id === topicId
+              ? { ...tp, todos: (tp.todos || []).map((x) => x.id === todo.id ? { ...x, sentTaskId: created.id, sentAt: nowMinuteStr(), sentSig: todo.title } : x) }
+              : tp
+            ));
+            showToast("Daily-Todo로 보냈어요 · 오늘 풀에 나타납니다.");
+          } catch {
+            // 네트워크 오류는 "보냈는지 모름"입니다. 자동 재시도해 중복을 만들지 않고, 확인을 먼저 안내합니다.
+            showToast("전송 실패: 연결을 확인해 주세요. Todoist 앱에 이미 생겼는지 먼저 확인해 주세요.");
+          } finally {
+            setTodoistBusyId(null);
+          }
+        };
+
+        const unsendTodoFromDaily = async (todo) => {
+          if (!currentTopic || !todo || !todo.sentTaskId) return;
+          const tok = (todoistToken || "").trim();
+          if (!tok) {
+            showToast("Todoist 토큰이 없어 되돌리기를 할 수 없어요. 설정에서 토큰을 넣어 주세요.");
+            setTab("settings");
+            return;
+          }
+          setTodoistBusyId(todo.id);
+          try {
+            const res = await fetch(TODOIST_PROXY + "/api/v1/tasks/" + encodeURIComponent(todo.sentTaskId), {
+              method: "DELETE",
+              headers: { Authorization: "Bearer " + tok }
+            });
+            // 404 = 이미 지워짐 → 아래에서 표시만 정리합니다.
+            if (!res.ok && res.status !== 404) {
+              showToast(res.status === 401 || res.status === 403 ? "Todoist 토큰이 맞는지 확인해 주세요." : "되돌리기 실패 (" + res.status + ")");
+              return;
+            }
+            const topicId = currentTopic.id;
+            setTopics((prev) => prev.map((tp) => tp.id === topicId
+              ? { ...tp, todos: (tp.todos || []).map((x) => x.id === todo.id ? { ...x, sentTaskId: "", sentAt: "", sentSig: "" } : x) }
+              : tp
+            ));
+            showToast("Daily-Todo에서 되돌렸어요. Todoist에서도 지웠어요.");
+          } catch {
+            showToast("되돌리기 실패: 연결을 확인한 뒤 다시 눌러 주세요.");
+          } finally {
+            setTodoistBusyId(null);
+          }
+        };
+
         const parseTodoLines = (txt) => {
           const out = [];
           (txt || "").split("\n").forEach((line) => {
@@ -2767,7 +2891,7 @@
                 h(
                   "div",
                   { className: "flex items-center gap-2" },
-                  h("span", { className: "bg-[var(--ink)] text-[var(--bg)] text-[11px] font-black px-2.5 py-1 rounded-full tracking-wide" }, "TRIAGE FORGE V2.8.8")
+                  h("span", { className: "bg-[var(--ink)] text-[var(--bg)] text-[11px] font-black px-2.5 py-1 rounded-full tracking-wide" }, "TRIAGE FORGE V2.9.0")
                 ),
                 h(
                   "h1",
@@ -2977,11 +3101,11 @@
                 h(
                   "div",
                   { className: "card p-4 mt-5" },
-                  h("p", { className: "font-black leading-relaxed" }, "트리아지 포지 V2.8.8 업데이트"),
+                  h("p", { className: "font-black leading-relaxed" }, "트리아지 포지 V2.9.0 업데이트"),
                   h(
                     "p",
                     { className: "text-sm leading-relaxed text-[var(--muted)] mt-2" },
-                    "1) 모든 세팅 양방향 동기화: 폰·PC 어디서 바꿔도 그대로 넘어가요. 레포·브랜치·파일, 하트, Gemini 키, GitHub PAT, Drive 폴더, 테마까지 최신 시간 기준으로 합쳐요. 바꾸기만 하면 Drive 백업에 바로 저장돼요."
+                    "1) 주제 탭 할 일에 📤 Daily-Todo 버튼을 달았어요. 누르면 마감=오늘·라벨 triage로 Todoist에 보내지고, Daily-Todo 「오늘 풀」에 바로 나타나요. 보낸 항목은 ✅ 전송됨으로 바뀌고 되돌리기로 Todoist에서 지울 수 있어요. 2) 설정에 Todoist API 토큰 칸을 넣었어요(기기에만 저장, 백업에는 안 들어감). 3) 정적 호스팅에서 매 저장마다 405가 나던 오래된 백엔드 요청을 껐어요. 4) 앱을 새로 배포하면 PWA에 바로 반영되게 캐시를 손봤어요(HTML은 네트워크 우선)."
                   )
                 )
               ),
@@ -3828,6 +3952,7 @@
                         { className: "mt-7" },
                         h("h3", { className: "text-xl font-black" }, "할 일 (", (currentTopic.todos || []).length, ")"),
                         h("p", { className: "text-sm text-[var(--muted)] mt-1" }, "할 일을 추가하고, 제목을 수정하거나 상태를 바꾸고 삭제할 수 있어요."),
+                        h("p", { className: "text-xs font-bold text-[var(--primary)] mt-2 leading-relaxed" }, "📤 Daily-Todo를 누르면 마감=오늘로 Todoist에 보내지고, Daily-Todo 「오늘 풀」에 바로 나타나요. 보낸 뒤 상태는 Daily-Todo에서 관리해요."),
                         h(
                           "div",
                           { className: "card p-4 mt-3" },
@@ -3883,7 +4008,8 @@
                                                 "div",
                                                 { className: "flex-1 min-w-0" },
                                                 h("p", { className: "text-sm font-bold [overflow-wrap:anywhere] " + (stKey === "done" ? "line-through text-[var(--muted)]" : "") }, td.title),
-                                                h("p", { className: "text-xs text-[var(--muted)] mt-1" }, td.createdAt || "")
+                                                h("p", { className: "text-xs text-[var(--muted)] mt-1" }, td.createdAt || ""),
+                                                td.sentTaskId ? h("p", { className: "text-xs text-[#1f6a42] font-black mt-1 [overflow-wrap:anywhere]" }, "Daily-Todo로 보냄", td.sentAt ? " · " + td.sentAt : "") : null
                                               ),
                                               h(
                                                 "div",
@@ -3894,6 +4020,11 @@
                                                   h("button", { type: "button", onClick: () => setTodoStatus(td.id, "doing"), className: "border border-[var(--line)] bg-[var(--surface)] rounded-lg px-2 py-1.5 text-xs font-black" }, "진행 중"),
                                                 td.status !== "done" &&
                                                   h("button", { type: "button", onClick: () => setTodoStatus(td.id, "done"), className: "border border-[var(--line)] bg-[var(--surface)] rounded-lg px-2 py-1.5 text-xs font-black" }, "완료"),
+                                                td.sentTaskId
+                                                  ? h("span", { className: "border border-[#1f6a42] bg-[#e6f3ea] text-[#1f6a42] rounded-lg px-2 py-1.5 text-xs font-black" }, "✅ 전송됨")
+                                                  : h("button", { type: "button", disabled: todoistBusyId === td.id, onClick: () => sendTodoToDaily(td), className: "border border-[var(--primary)] text-[var(--primary)] bg-[var(--surface)] rounded-lg px-2 py-1.5 text-xs font-black disabled:opacity-40" }, todoistBusyId === td.id ? "보내는 중…" : "📤 Daily-Todo"),
+                                                td.sentTaskId &&
+                                                  h("button", { type: "button", disabled: todoistBusyId === td.id, onClick: () => unsendTodoFromDaily(td), className: "border border-[var(--line)] bg-[var(--surface)] rounded-lg px-2 py-1.5 text-xs font-black disabled:opacity-40" }, todoistBusyId === td.id ? "지우는 중…" : "되돌리기"),
                                                 h("button", { type: "button", onClick: () => startEditTodo(td), className: "border border-[var(--line)] bg-[var(--surface)] rounded-lg px-2 py-1.5 text-xs font-black" }, "수정"),
                                                 h("button", { type: "button", onClick: () => deleteTodo(td.id), className: "border border-[#f0b4a0] bg-[#fff5f1] text-[#9a3412] rounded-lg px-2 py-1.5 text-xs font-black" }, "삭제")
                                               )
@@ -4376,6 +4507,37 @@
                   ),
                   githubReposError ? h("p", { className: "text-xs font-bold text-[#9a3412] mt-2" }, githubReposError) : null
                 ),
+
+                // v2.9.0 Todoist API 토큰 카드 (📤 Daily-Todo 내보내기)
+                h(
+                  "div",
+                  { className: "card p-4 mt-4" },
+                  h("p", { className: "font-black text-sm" }, "Todoist API 토큰 (📤 Daily-Todo 보내기용)"),
+                  h("p", { className: "text-xs text-[var(--muted)] mt-1 leading-relaxed" }, "주제 탭 할 일의 📤 Daily-Todo 버튼으로 Todoist에 보낼 때 써요. 이 기기의 브라우저에만 저장되고, Drive 백업과 백업 파일에는 들어가지 않아요."),
+                  h(
+                    "div",
+                    { className: "flex gap-2 mt-2" },
+                    h("input", {
+                      className: "field flex-1",
+                      type: showTodoistToken ? "text" : "password",
+                      autoComplete: "off",
+                      placeholder: "Todoist API 토큰 입력",
+                      value: todoistToken,
+                      onChange: (ev) => {
+                        setTodoistToken(ev.target.value);
+                        try { localStorage.setItem("triage-todoist-token", ev.target.value); } catch {}
+                      }
+                    }),
+                    h("button", { type: "button", onClick: () => setShowTodoistToken(!showTodoistToken), className: "border border-[var(--line)] rounded-xl px-3 font-black text-sm shrink-0" }, showTodoistToken ? "숨기기" : "보기")
+                  ),
+                  h(
+                    "div",
+                    { className: "flex flex-wrap gap-2 mt-2 items-center" },
+                    h("button", { type: "button", onClick: () => { setTodoistToken(""); try { localStorage.removeItem("triage-todoist-token"); } catch {} showToast("Todoist 토큰을 지웠어요."); }, className: "border border-[var(--line)] rounded-xl px-3 py-2.5 font-black text-sm" }, "토큰 지우기"),
+                    h("span", { className: "text-xs text-[var(--muted)]" }, todoistToken.trim() ? "토큰 저장됨" : "토큰 없음"),
+                    h("a", { href: "https://app.todoist.com/app/settings/integrations/developer", target: "_blank", rel: "noreferrer", className: "text-xs font-black text-[var(--primary)] underline" }, "토큰 발급처 열기")
+                  )
+                ),
                 // 백업/복원 카드
                 h(
                   "div",
@@ -4487,7 +4649,7 @@
                   )
                 )
               ),
-              h("p", { className: "block text-center text-[11px] text-[var(--muted)] font-bold mt-2" }, "트리아지 포지 V2.8.8 · 수집하고 굳히기만")
+              h("p", { className: "block text-center text-[11px] text-[var(--muted)] font-bold mt-2" }, "트리아지 포지 V2.9.0 · 수집하고 굳히기만")
             )
           ),
 
