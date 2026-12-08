@@ -1,6 +1,6 @@
-// v2.10.0: 완료 역류(syncSentTodos)·유튜브 Gemini 직접 분석 추가. CACHE_NAME도 앱 버전과 함께 올립니다.
+// v2.10.1: Todoist 토큰을 Drive 백업·JSON 백업 내보내기/복원에 포함. CACHE_NAME도 앱 버전과 함께 올립니다.
 // (이전에는 모든 요청이 캐시 우선이라, sw.js가 바뀌지 않으면 설치형 PWA가 옛 index.html에 묶일 수 있었습니다.)
-const CACHE_NAME = 'triage-forge-v2.10.0';
+const CACHE_NAME = 'triage-forge-v2.10.1';
 const urlsToCache = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

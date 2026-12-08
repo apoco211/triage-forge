@@ -43,15 +43,15 @@
 </style>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>triage-forge v2.10.0</title>
-  <link rel="manifest" href="./manifest.json?v=2.10.0">
-  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2.10.0">
+  <title>triage-forge v2.10.1</title>
+  <link rel="manifest" href="./manifest.json?v=2.10.1">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2.10.1">
   <meta name="theme-color" content="#d9481f">
   <meta name="apple-mobile-web-app-title" content="triage-forge">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=2.10.0">
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=2.10.0">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=2.10.1">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=2.10.1">
   <script>
     try {
       var _th = localStorage.getItem("triage-theme") || "auto";
@@ -682,7 +682,8 @@
         const [githubFilesLoading, setGithubFilesLoading] = useState(false);
 
         // v2.9.0 Todoist API 토큰 (📤 Daily-Todo 내보내기)
-        // 보안: 이 토큰은 localStorage("triage-todoist-token")에만 두고, Drive 백업·JSON 내보내기에는 넣지 않습니다.
+        // v2.10.1: 기기를 바꿔도 다시 넣지 않도록 Drive 백업·JSON 내보내기에도 함께 저장합니다(백업 파일 공유 주의).
+        //           읽어올 때는 localStorage("triage-todoist-token")와 이 상태에 함께 복원합니다.
         const [todoistToken, setTodoistToken] = useState(() => { try { return localStorage.getItem("triage-todoist-token") || ""; } catch { return ""; } });
         const [showTodoistToken, setShowTodoistToken] = useState(false);
         const [todoistBusyId, setTodoistBusyId] = useState(null);
@@ -874,7 +875,7 @@
           try {
             const data = {
               app: "triage-forge",
-              version: "2.10.0",
+              version: "2.10.1",
               exportedAt: new Date().toISOString(),
               topics,
               materials,
@@ -883,8 +884,8 @@
               vault: vaultItems,
               inbox: inboxItems,
               verifications: verifyHistory,
-              // 주의: Todoist 토큰(triage-todoist-token)은 보안상 백업에 넣지 않습니다. 기기 localStorage에만 남깁니다.
-              geminiKey: geminiKey, githubToken: githubToken, githubPat: githubToken, triageTheme: triageTheme,
+              // v2.10.1: Todoist 토큰도 geminiKey·githubToken과 같은 방식으로 함께 저장합니다(백업 파일 공유 주의).
+              geminiKey: geminiKey, githubToken: githubToken, githubPat: githubToken, todoistToken: todoistToken, triageTheme: triageTheme,
               driveSettings: {
                 clientId: driveCfg?.clientId || "",
                 folderId: driveCfg?.folderId || ""
@@ -922,9 +923,11 @@
             if (typeof data.geminiKey === "string" && data.geminiKey.trim()) {
               setGeminiKey(data.geminiKey);
               try { localStorage.setItem("triage-gemini-key", data.geminiKey); } catch {}
-            if (typeof data.githubToken === "string" && data.githubToken.trim()) { setGithubToken(data.githubToken); try { localStorage.setItem("triage-github-token", data.githubToken); } catch {} } else if (typeof data.githubPat === "string" && data.githubPat.trim()) { setGithubToken(data.githubPat); try { localStorage.setItem("triage-github-token", data.githubPat); } catch {} }
-            if (typeof data.triageTheme === "string" && data.triageTheme.trim()) { setTriageTheme(data.triageTheme); try { localStorage.setItem("triage-theme", data.triageTheme); } catch {} }
             }
+            if (typeof data.githubToken === "string" && data.githubToken.trim()) { setGithubToken(data.githubToken); try { localStorage.setItem("triage-github-token", data.githubToken); } catch {} } else if (typeof data.githubPat === "string" && data.githubPat.trim()) { setGithubToken(data.githubPat); try { localStorage.setItem("triage-github-token", data.githubPat); } catch {} }
+            // v2.10.1: 백업에 Todoist 토큰이 있으면 상태와 localStorage에 함께 복원합니다.
+            if (typeof data.todoistToken === "string" && data.todoistToken.trim()) { setTodoistToken(data.todoistToken); try { localStorage.setItem("triage-todoist-token", data.todoistToken); } catch {} }
+            if (typeof data.triageTheme === "string" && data.triageTheme.trim()) { setTriageTheme(data.triageTheme); try { localStorage.setItem("triage-theme", data.triageTheme); } catch {} }
             if (data.driveSettings) {
               const ns = {
                 ...(driveCfg || {}),
@@ -1015,7 +1018,7 @@
           try {
             const data = {
               app: "triage-forge",
-              version: "2.10.0",
+              version: "2.10.1",
               exportedAt: new Date().toISOString(),
               topics,
               materials,
@@ -1024,8 +1027,8 @@
               vault: vaultItems,
               inbox: inboxItems,
               verifications: verifyHistory,
-              // 주의: Todoist 토큰(triage-todoist-token)은 보안상 백업에 넣지 않습니다. 기기 localStorage에만 남깁니다.
-              geminiKey: geminiKey, githubToken: githubToken, githubPat: githubToken, triageTheme: triageTheme,
+              // v2.10.1: Todoist 토큰도 geminiKey·githubToken과 같은 방식으로 함께 저장합니다(백업 문서 공유 주의).
+              geminiKey: geminiKey, githubToken: githubToken, githubPat: githubToken, todoistToken: todoistToken, triageTheme: triageTheme,
               driveSettings: {
                 clientId: driveCfg?.clientId || "",
                 folderId: driveCfg?.folderId || ""
@@ -1133,8 +1136,10 @@
                 if (typeof data.geminiKey === "string" && data.geminiKey.trim()) {
                   setGeminiKey(data.geminiKey);
                   try { localStorage.setItem("triage-gemini-key", data.geminiKey); } catch {}
-            if (typeof data.githubToken === "string" && data.githubToken.trim()) { setGithubToken(data.githubToken); try { localStorage.setItem("triage-github-token", data.githubToken); } catch {} } else if (typeof data.githubPat === "string" && data.githubPat.trim()) { setGithubToken(data.githubPat); try { localStorage.setItem("triage-github-token", data.githubPat); } catch {} }
                 }
+                if (typeof data.githubToken === "string" && data.githubToken.trim()) { setGithubToken(data.githubToken); try { localStorage.setItem("triage-github-token", data.githubToken); } catch {} } else if (typeof data.githubPat === "string" && data.githubPat.trim()) { setGithubToken(data.githubPat); try { localStorage.setItem("triage-github-token", data.githubPat); } catch {} }
+                // v2.10.1: Drive 백업에 Todoist 토큰이 있으면 상태와 localStorage에 함께 복원합니다.
+                if (typeof data.todoistToken === "string" && data.todoistToken.trim()) { setTodoistToken(data.todoistToken); try { localStorage.setItem("triage-todoist-token", data.todoistToken); } catch {} }
                 if (typeof data.triageTheme === "string" && data.triageTheme.trim()) { setTriageTheme(data.triageTheme); try { localStorage.setItem("triage-theme", data.triageTheme); } catch {} }
                 if (data.driveSettings && (data.driveSettings.clientId || data.driveSettings.folderId)) { const _ns = { ...(driveCfg || {}), clientId: data.driveSettings.clientId || driveCfg?.clientId || "", folderId: data.driveSettings.folderId || driveCfg?.folderId || "" }; setDriveCfg(_ns); triageSaveLocal("triage-drive-settings", _ns); setClientIdInput((prev) => prev || _ns.clientId); setFolderIdInput((prev) => prev || _ns.folderId || ""); }
                 if (!silent) showToast("Drive 백업에서 복원했어요.");
@@ -1310,7 +1315,7 @@
           if (!isDriveConnected) return;
           if (driveBackupTimer.current) clearTimeout(driveBackupTimer.current);
           driveBackupTimer.current = setTimeout(() => { triageDriveBackupSave(); }, 2000);
-        }, [topics, materials, rounds, answers, vaultItems, inboxItems, verifyHistory, geminiKey, githubToken, triageTheme, driveCfg, isDriveConnected]);
+        }, [topics, materials, rounds, answers, vaultItems, inboxItems, verifyHistory, geminiKey, githubToken, todoistToken, triageTheme, driveCfg, isDriveConnected]);
 
         useEffect(() => { triageSaveLocal("triage-topics", topics); }, [topics]);
         useEffect(() => { triageSaveLocal("triage-materials", materials); }, [materials]);
@@ -3198,7 +3203,7 @@
                 h(
                   "div",
                   { className: "flex items-center gap-2" },
-                  h("span", { className: "bg-[var(--ink)] text-[var(--bg)] text-[11px] font-black px-2.5 py-1 rounded-full tracking-wide" }, "TRIAGE FORGE V2.10.0")
+                  h("span", { className: "bg-[var(--ink)] text-[var(--bg)] text-[11px] font-black px-2.5 py-1 rounded-full tracking-wide" }, "TRIAGE FORGE V2.10.1")
                 ),
                 h(
                   "h1",
@@ -3408,11 +3413,11 @@
                 h(
                   "div",
                   { className: "card p-4 mt-5" },
-                  h("p", { className: "font-black leading-relaxed" }, "트리아지 포지 V2.10.0 업데이트"),
+                  h("p", { className: "font-black leading-relaxed" }, "트리아지 포지 V2.10.1 업데이트"),
                   h(
                     "p",
                     { className: "text-sm leading-relaxed text-[var(--muted)] mt-2" },
-                    "1) 🔄 완료 역류: Daily-Todo(Todoist)에서 완료한 항목이 이쪽에도 자동으로 완료 표시돼요. 앱으로 돌아올 때(3분 쿨다운)와 주제 탭의 🔄 상태 동기화 버튼으로 보낸 항목만 읽어와 맞춰요. 아직 안 끝난 항목과 방금 보낸 항목은 건드리지 않고, Todoist에서 지운 항목은 완료와 구분해서 표시해요. 2) ✨ Gemini 영상 분석: 유튜브 링크를 넣고 누르면 Gemini가 영상 자체를 보고 핵심 요약·실행 포인트를 뽑아요. Gemini 키가 없거나 분석이 실패하면 기존처럼 제목·채널 정보로 안내해요."
+                    "1) 💾 Todoist 토큰도 백업에: 구글 드라이브 백업과 JSON 백업 파일에 Todoist API 토큰이 함께 저장돼요. 백업을 복원하면 설정에 토큰이 다시 들어가서 기기를 바꿔도 새로 붙여넣지 않아도 돼요. 2) ⚠️ 백업에는 Gemini 키·GitHub PAT처럼 Todoist 토큰도 평문으로 들어가니 백업 파일·백업 문서는 공유하지 마세요. 3) 함께 고침: Gemini 키가 비어 있으면 백업에서 GitHub PAT·테마가 복원되지 않던 문제."
                   )
                 )
               ),
@@ -4889,7 +4894,7 @@
                   "div",
                   { className: "card p-4 mt-4" },
                   h("p", { className: "font-black text-sm" }, "Todoist API 토큰 (📤 Daily-Todo 보내기용)"),
-                  h("p", { className: "text-xs text-[var(--muted)] mt-1 leading-relaxed" }, "주제 탭 할 일의 📤 Daily-Todo 버튼으로 Todoist에 보낼 때 써요. 이 기기의 브라우저에만 저장되고, Drive 백업과 백업 파일에는 들어가지 않아요."),
+                  h("p", { className: "text-xs text-[var(--muted)] mt-1 leading-relaxed" }, "주제 탭 할 일의 📤 Daily-Todo 버튼으로 Todoist에 보낼 때 써요. 이 기기의 브라우저에 저장되고, 구글 드라이브·JSON 백업에도 함께 저장돼요(백업 파일 공유 주의)."),
                   h(
                     "div",
                     { className: "flex gap-2 mt-2" },
@@ -4920,7 +4925,7 @@
                   { className: "card p-4 mt-4" },
                   h("p", { className: "font-black text-sm" }, "백업 · 기기를 바꾸거나 업데이트해도 안 날아가게"),
                   h("p", { className: "text-sm text-[var(--muted)] leading-relaxed mt-1.5" }, "Drive에 연결하면 모든 주제와 저장고 자료가 [triage-forge 백업] 문서에 자동 저장돼요."),
-                  h("p", { className: "text-xs font-bold text-[#7a4a00] bg-[#fff0c8] rounded-lg px-2.5 py-2 mt-2" }, "⚠️ 백업에는 Gemini 키와 GitHub PAT가 평문으로 포함돼요. 백업 파일·백업 문서를 다른 사람과 공유하지 마세요. 백업 파일·백업 문서를 다른 사람과 공유하지 마세요."),
+                  h("p", { className: "text-xs font-bold text-[#7a4a00] bg-[#fff0c8] rounded-lg px-2.5 py-2 mt-2" }, "⚠️ 백업에는 Gemini 키·GitHub PAT·Todoist 토큰이 평문으로 포함돼요. 백업 파일·백업 문서를 다른 사람과 공유하지 마세요."),
                   h(
                     "div",
                     { className: "flex flex-wrap gap-2 mt-3" },
@@ -5025,7 +5030,7 @@
                   )
                 )
               ),
-              h("p", { className: "block text-center text-[11px] text-[var(--muted)] font-bold mt-2" }, "트리아지 포지 V2.10.0 · 수집하고 굳히기만")
+              h("p", { className: "block text-center text-[11px] text-[var(--muted)] font-bold mt-2" }, "트리아지 포지 V2.10.1 · 수집하고 굳히기만")
             )
           ),
 
