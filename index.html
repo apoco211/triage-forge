@@ -43,15 +43,15 @@
 </style>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>triage-forge v2.10.1</title>
-  <link rel="manifest" href="./manifest.json?v=2.10.1">
-  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2.10.1">
+  <title>triage-forge v2.11.0</title>
+  <link rel="manifest" href="./manifest.json?v=2.11.0">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2.11.0">
   <meta name="theme-color" content="#d9481f">
   <meta name="apple-mobile-web-app-title" content="triage-forge">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=2.10.1">
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=2.10.1">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=2.11.0">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=2.11.0">
   <script>
     try {
       var _th = localStorage.getItem("triage-theme") || "auto";
@@ -303,6 +303,27 @@
         if (t === "article") return "글/아티클";
         if (t === "paper") return "논문";
         return "메모/기타";
+      }
+
+      // ===== v2.11.0 프로젝트 진행 상태 (진행 / 보류 / 완료) =====
+      // 기존 `status`("논의 중" / "합의됨")는 손대지 않고, 새 필드 `progress`만 씁니다.
+      // 예전에 저장된 주제·백업 파일에 progress가 없으면 'active(진행)'으로 읽어서 그대로 호환됩니다.
+      const PROGRESS_OPTIONS = [
+        { key: "active", label: "진행", icon: "▶", badge: "▶ 진행", toastLabel: "진행 중으로" },
+        { key: "hold", label: "보류", icon: "⏸", badge: "⏸ 보류", toastLabel: "보류로" },
+        { key: "done", label: "완료", icon: "✔", badge: "✔ 완료", toastLabel: "완료로" }
+      ];
+      function topicProgress(tp) {
+        const v = String((tp && tp.progress) || "").toLowerCase();
+        return v === "hold" || v === "done" ? v : "active";
+      }
+      function progressMeta(key) {
+        return PROGRESS_OPTIONS.find((x) => x.key === key) || PROGRESS_OPTIONS[0];
+      }
+      function progressBadgeClass(key) {
+        if (key === "done") return "bg-[#e6f3ea] text-[#1f6a42]";
+        if (key === "hold") return "bg-[#fff0c8] text-[#7a4a00]";
+        return "bg-[#e7efff] text-[#1d3f8f]";
       }
 
       function todayStr() { return new Date().toISOString().slice(0, 10); }
@@ -612,6 +633,15 @@
         const [toast, setToast] = useState("");
         const [busy, setBusy] = useState(false);
 
+        // ===== v2.11.0 (1) 프로젝트 상태 필터 & (2) 아이디어 모아보기 =====
+        const [homeProgressFilter, setHomeProgressFilter] = useState("all"); // all | active | hold | done
+        const [ideaModalOpen, setIdeaModalOpen] = useState(false);
+        const [ideaQuery, setIdeaQuery] = useState("");
+        const [ideaTagFilter, setIdeaTagFilter] = useState("idea"); // idea | all | question | decision | counter | memo | material
+        const [ideaIncludeInbox, setIdeaIncludeInbox] = useState(true);
+        const [jumpThoughtId, setJumpThoughtId] = useState("");  // 이동 대기 중인 아이디어 id
+        const [highlightThoughtId, setHighlightThoughtId] = useState(""); // 잠깐 강조 표시
+
         // 새 주제 모달
         const [newTopicOpen, setNewTopicOpen] = useState(false);
         const [newTopicErr, setNewTopicErr] = useState("");
@@ -717,6 +747,7 @@
         const [ytAnalysisLoading, setYtAnalysisLoading] = useState(false);
 
         const toastTimer = useRef(null);
+        const jumpHighlightTimer = useRef(null); // v2.11.0 아이디어 이동 강조 타이머
         const newTitleRef = useRef(null);
         const newModalRef = useRef(null);
         const driveRestoredRef = useRef(false);
@@ -875,7 +906,7 @@
           try {
             const data = {
               app: "triage-forge",
-              version: "2.10.1",
+              version: "2.11.0",
               exportedAt: new Date().toISOString(),
               topics,
               materials,
@@ -1018,7 +1049,7 @@
           try {
             const data = {
               app: "triage-forge",
-              version: "2.10.1",
+              version: "2.11.0",
               exportedAt: new Date().toISOString(),
               topics,
               materials,
@@ -1349,13 +1380,36 @@
           try { document.documentElement.dataset.theme = triageTheme; } catch {}
         }, [triageTheme]);
 
+        // v2.11.0: 아이디어 모아보기에서 아이디어를 누르면 그 주제 상세의 해당 카드로 스크롤하고 잠깐 강조합니다.
+        useEffect(() => {
+          if (tab !== "topic" || !jumpThoughtId) return;
+          const _targetId = jumpThoughtId;
+          const timer = setTimeout(() => {
+            const el = document.getElementById("thought-" + _targetId);
+            if (el && el.scrollIntoView) {
+              try { el.scrollIntoView({ block: "center", behavior: "smooth" }); } catch {}
+              setHighlightThoughtId(_targetId);
+              clearTimeout(jumpHighlightTimer.current);
+              jumpHighlightTimer.current = setTimeout(() => setHighlightThoughtId(""), 2400);
+            }
+            setJumpThoughtId("");
+          }, 160);
+          return () => clearTimeout(timer);
+        }, [tab, jumpThoughtId, selectedTopicId, topics.length]);
+
         useEffect(() => {
           if (topics.length && !selectedTopicId) setSelectedTopicId(topics[0].id);
         }, [topics, selectedTopicId]);
 
         const currentTopic = topics.find((x) => x.id === selectedTopicId) || topics[0] || null;
         topicsRef.current = topics;
+        // v2.11.0: 즐겨찾기 → 진행(active) → 보류(hold) → 완료(done) 순으로 보여줍니다.
+        //      progress가 없던 예전 데이터는 모두 active라서 기존 순서가 그대로 유지됩니다.
+        const PROGRESS_ORDER = { active: 0, hold: 1, done: 2 };
         const sortedTopics = [...topics].sort((a, b) => {
+          const pa = PROGRESS_ORDER[topicProgress(a)] || 0;
+          const pb = PROGRESS_ORDER[topicProgress(b)] || 0;
+          if (pa !== pb) return pa - pb;
           const fa = a.isFavorite ? 0 : 1;
           const fb = b.isFavorite ? 0 : 1;
           if (fa !== fb) return fa - fb;
@@ -1766,6 +1820,56 @@
           if (!isLocalId(tp.id)) {
             try { await apiRecords("records.replace", { collection: "topics", id: tp.id, value: updated }); } catch {}
           }
+        };
+
+        // v2.11.0: 프로젝트 상태을 진행/보류/완료로 바꿉니다. 기존 status(논의 중/합의됨)는 건드리지 않습니다.
+        const saveTopicProgress = async (tp, next) => {
+          if (!tp) return;
+          const target = tp.id;
+          const key = ["active", "hold", "done"].includes(next) ? next : "active";
+          if (topicProgress(tp) === key) return;
+          const _nowIso = new Date().toISOString();
+          let updatedObj = null;
+          setTopics((prev) => prev.map((x) => {
+            if (x.id !== target) return x;
+            updatedObj = { ...x, progress: key, progressUpdatedAt: _nowIso, updatedAt: _nowIso };
+            return updatedObj;
+          }));
+          showToast("'" + (tp.title || "주제") + "' 상태를 " + progressMeta(key).toastLabel + " 바꿨어요.");
+          if (!isLocalId(target) && updatedObj) {
+            try { await apiRecords("records.replace", { collection: "topics", id: target, value: updatedObj }); } catch {}
+          }
+        };
+
+        // v2.11.0: 아이디어 모아보기에서 항목을 누르면 그 아이디어/자료의 자리로 바로 이동합니다.
+        const jumpToIdea = (idea) => {
+          if (!idea) return;
+          setIdeaModalOpen(false);
+          clearTimeout(jumpHighlightTimer.current);
+          if (idea.kind === "thought") {
+            setEditingThoughtId(null);
+            setSelectedTopicId(idea.topicId);
+            setTab("topic");
+            setJumpThoughtId(idea.id);
+            showToast("'" + (idea.topicTitle || "주제") + "' 의 아이디어로 이동했어요.");
+            return;
+          }
+          const anchorId = idea.kind === "inbox" ? "inbox-card" : ("vault-item-" + idea.id);
+          if (idea.kind === "inbox") {
+            setInboxFilterTag("all");
+            setInboxSearch("");
+          } else {
+            setVaultFilter("all");
+            setVaultTopicFilter("all");
+          }
+          setTab("vault");
+          setTimeout(() => {
+            const el = document.getElementById(anchorId);
+            if (el && el.scrollIntoView) { try { el.scrollIntoView({ block: "center", behavior: "smooth" }); } catch {} }
+            setHighlightThoughtId(anchorId);
+            jumpHighlightTimer.current = setTimeout(() => setHighlightThoughtId(""), 2400);
+          }, 180);
+          showToast(idea.kind === "inbox" ? "인박스 항목으로 이동했어요." : "저장고 자료로 이동했어요.");
         };
 
         const confirmDeleteTopic = () => {
@@ -3164,6 +3268,64 @@
 
         const maskSecret = (val) => (!val ? "입력되지 않았어요" : val.length <= 4 ? "••••" : val.slice(0, 4) + " ••••••••");
 
+        // ===== v2.11.0 (1) 진행 상태별 개수 + 홈 목록 필터 =====
+        const progressCounts = { all: topics.length, active: 0, hold: 0, done: 0 };
+        topics.forEach((tp) => { progressCounts[topicProgress(tp)] += 1; });
+        const filteredHomeTopics = homeProgressFilter === "all"
+          ? sortedTopics
+          : sortedTopics.filter((tp) => topicProgress(tp) === homeProgressFilter);
+
+        // ===== v2.11.0 (2) 아이디어 목록 모아보기 =====
+        // 주제마다 적은 생각(아이디어·질문·결정·반론·메모) + 인박스 + 저장고 자료를 한 배열로 모읍니다.
+        const ideaTagLabel = (k) =>
+          k === "idea" ? "💡 아이디어" :
+          k === "question" ? "❓ 질문" :
+          k === "decision" ? "✅ 결정" :
+          k === "counter" ? "⚔️ 반론" :
+          k === "material" ? "📎 저장고 자료" : "📝 메모";
+        const ideaExcerpt = (txt) => {
+          const s = String(txt || "").replace(/\s+/g, " ").trim();
+          return s.length > 160 ? s.slice(0, 160) + "…" : s;
+        };
+        const allIdeas = [];
+        topics.forEach((tp) => {
+          (tp.thoughts || []).forEach((th) => {
+            if (!th || !String(th.text || "").trim()) return;
+            allIdeas.push({
+              kind: "thought", id: th.id, text: String(th.text), excerpt: ideaExcerpt(th.text),
+              tag: th.tag || "idea", createdAt: th.createdAt || "",
+              topicId: tp.id, topicTitle: tp.title || "(제목 없음)", progress: topicProgress(tp)
+            });
+          });
+        });
+        if (ideaIncludeInbox) {
+          (inboxItems || []).forEach((it) => {
+            if (!it || !String(it.text || "").trim()) return;
+            allIdeas.push({
+              kind: "inbox", id: it.id, text: String(it.text), excerpt: ideaExcerpt(it.text),
+              tag: it.tag || "idea", createdAt: it.createdAt || "", topicId: "", topicTitle: "인박스", progress: ""
+            });
+          });
+        }
+        (vaultItems || []).forEach((it) => {
+          const body = it.summary || it.docBody || "";
+          if (!String(body || "").trim() && !String(it.title || "").trim()) return;
+          allIdeas.push({
+            kind: "vault", id: it.id, text: String(it.title || "") + "\n" + String(body || ""),
+            excerpt: ideaExcerpt(it.title || body), tag: "material", createdAt: it.createdAt || "",
+            topicId: it.topicId || "", topicTitle: (topics.find((t) => t.id === it.topicId) || {}).title || "미분류", progress: ""
+          });
+        });
+        allIdeas.sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+        const ideaTotalCount = allIdeas.filter((x) => x.tag === "idea" && x.kind !== "vault").length;
+        const filteredIdeas = allIdeas.filter((x) => {
+          if (ideaTagFilter !== "all" && x.tag !== ideaTagFilter) return false;
+          const q = (ideaQuery || "").trim().toLowerCase();
+          if (q && !((x.text || "").toLowerCase().includes(q) || (x.topicTitle || "").toLowerCase().includes(q))) return false;
+          return true;
+        });
+
+
         const saveDriveSettings = async () => {
           const nextCfg = {
             apiKey: apiKeyInput.trim() || driveCfg?.apiKey || "",
@@ -3203,7 +3365,7 @@
                 h(
                   "div",
                   { className: "flex items-center gap-2" },
-                  h("span", { className: "bg-[var(--ink)] text-[var(--bg)] text-[11px] font-black px-2.5 py-1 rounded-full tracking-wide" }, "TRIAGE FORGE V2.10.1")
+                  h("span", { className: "bg-[var(--ink)] text-[var(--bg)] text-[11px] font-black px-2.5 py-1 rounded-full tracking-wide" }, "TRIAGE FORGE V2.11.0")
                 ),
                 h(
                   "h1",
@@ -3310,6 +3472,50 @@
                   )
                 ),
 
+                // v2.11.0: 아이디어만 모아보기 바로가기
+                h(
+                  "div",
+                  { className: "card p-4 mt-3 bg-[var(--surface-3)] flex flex-wrap items-center justify-between gap-3" },
+                  h(
+                    "div",
+                    { className: "min-w-0 flex-1" },
+                    h("p", { className: "font-black text-sm flex items-center gap-1.5" }, "💡 아이디어 모아보기 (", ideaTotalCount, "개)"),
+                    h("p", { className: "text-xs text-[var(--muted)] mt-1 leading-relaxed" }, "프로젝트마다 적어 둔 아이디어만 한 목록으로 보고, 누르면 그 아이디어 자리로 바로 이동해요.")
+                  ),
+                  h(
+                    "button",
+                    {
+                      type: "button",
+                      onClick: () => setIdeaModalOpen(true),
+                      className: "bg-[var(--primary)] text-white rounded-xl px-3.5 py-2.5 min-h-[44px] font-black text-xs shrink-0"
+                    },
+                    "목록 열기 →"
+                  )
+                ),
+
+                // v2.11.0: 진행 상태 필터 (전체 / 진행 / 보류 / 완료)
+                h(
+                  "div",
+                  { className: "mt-4 flex flex-wrap items-center gap-1.5" },
+                  [
+                    ["all", "전체"],
+                    ["active", "▶ 진행"],
+                    ["hold", "⏸ 보류"],
+                    ["done", "✔ 완료"]
+                  ].map(([pKey, pLabel]) =>
+                    h(
+                      "button",
+                      {
+                        key: pKey,
+                        type: "button",
+                        onClick: () => setHomeProgressFilter(pKey),
+                        className: (homeProgressFilter === pKey ? "chip active" : "chip") + " min-h-[40px]"
+                      },
+                      pLabel + " (" + progressCounts[pKey] + ")"
+                    )
+                  )
+                ),
+
                 loading
                   ? h("p", { className: "mt-6 text-[var(--muted)] font-bold" }, "주제를 불러오고 있어요…")
                   : topics.length === 0
@@ -3319,12 +3525,20 @@
                       h("p", { className: "font-black text-lg" }, "아직 주제가 없어요."),
                       h("p", { className: "text-sm text-[var(--muted)] leading-relaxed mt-1" }, "[+ 새 주제]로 시작하거나, [저장고]에서 유튜브/글 자료를 먼저 모아보세요.")
                     )
-                  : h(
+                  : filteredHomeTopics.length === 0
+                      ? h(
+                          "div",
+                          { className: "card p-5 mt-4" },
+                          h("p", { className: "font-black" }, "이 상태에 해당하는 주제가 없어요."),
+                          h("button", { type: "button", onClick: () => setHomeProgressFilter("all"), className: "mt-3 text-sm font-black underline" }, "전체 보기로 돌아가기")
+                        )
+                      : h(
                       "div",
                       { className: "grid md:grid-cols-2 gap-3 mt-4" },
-                      sortedTopics.map((tp) => {
+                      filteredHomeTopics.map((tp) => {
                         const linkedVaultCount = vaultItems.filter((v) => v.topicId === tp.id).length;
                         const linkedMatCount = materials.filter((m) => m.topicId === tp.id).length;
+                        const pg = topicProgress(tp);
                         return h(
                           "article",
                           { key: tp.id, className: "card p-4 flex flex-col" },
@@ -3332,11 +3546,21 @@
                             "div",
                             { className: "flex justify-between gap-2" },
                             h(
-                              "span",
-                              {
-                                className: "text-[11px] font-black px-2.5 py-1 rounded-full self-start mt-1 " + (tp.status === "합의됨" ? "bg-[#e6f3ea] text-[#1f6a42]" : "bg-[#fff0e8] text-[#9a3412]")
-                              },
-                              tp.status
+                              "div",
+                              { className: "flex flex-wrap items-center gap-1.5 self-start mt-1 min-w-0 flex-1" },
+                              h(
+                                "span",
+                                { className: "text-[11px] font-black px-2.5 py-1 rounded-full whitespace-nowrap " + progressBadgeClass(pg) },
+                                progressMeta(pg).badge
+                              ),
+                              tp.status &&
+                                h(
+                                  "span",
+                                  {
+                                    className: "text-[11px] font-bold px-2 py-1 rounded-full border whitespace-nowrap " + (tp.status === "합의됨" ? "border-[#bcd9c7] text-[#1f6a42]" : "border-[var(--line)] text-[var(--muted)]")
+                                  },
+                                  tp.status
+                                )
                             ),
                             h(
                               "div",
@@ -3390,6 +3614,25 @@
                             h("span", null, "· 참고 ", linkedMatCount, "개"),
                             linkedVaultCount > 0 && h("span", { className: "text-[var(--teal)]" }, "· 저장고 ", linkedVaultCount, "개")
                           ),
+                          // v2.11.0: 카드에서 바로 진행/보류/완료 바꾸기
+                          h(
+                            "div",
+                            { className: "flex items-center gap-1.5 mt-3" },
+                            h("span", { className: "text-[11px] font-black text-[var(--muted)] shrink-0" }, "상태"),
+                            PROGRESS_OPTIONS.map((pm) =>
+                              h(
+                                "button",
+                                {
+                                  key: pm.key,
+                                  type: "button",
+                                  "aria-pressed": pg === pm.key,
+                                  onClick: (ev) => { ev.stopPropagation(); saveTopicProgress(tp, pm.key); },
+                                  className: "flex-1 min-h-[38px] rounded-xl border text-[11px] font-black whitespace-nowrap " + (pg === pm.key ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--bg)]" : "border-[var(--line)] bg-[var(--surface)] text-[var(--muted)]")
+                                },
+                                pm.badge
+                              )
+                            )
+                          ),
                           h(
                             "div",
                             { className: "grid grid-cols-2 gap-2 mt-4" },
@@ -3413,11 +3656,11 @@
                 h(
                   "div",
                   { className: "card p-4 mt-5" },
-                  h("p", { className: "font-black leading-relaxed" }, "트리아지 포지 V2.10.1 업데이트"),
+                  h("p", { className: "font-black leading-relaxed" }, "트리아지 포지 V2.11.0 업데이트"),
                   h(
                     "p",
                     { className: "text-sm leading-relaxed text-[var(--muted)] mt-2" },
-                    "1) 💾 Todoist 토큰도 백업에: 구글 드라이브 백업과 JSON 백업 파일에 Todoist API 토큰이 함께 저장돼요. 백업을 복원하면 설정에 토큰이 다시 들어가서 기기를 바꿔도 새로 붙여넣지 않아도 돼요. 2) ⚠️ 백업에는 Gemini 키·GitHub PAT처럼 Todoist 토큰도 평문으로 들어가니 백업 파일·백업 문서는 공유하지 마세요. 3) 함께 고침: Gemini 키가 비어 있으면 백업에서 GitHub PAT·테마가 복원되지 않던 문제."
+                    "1) ✅ 프로젝트 상태(진행·보류·완료): 홈 위쪽 필터로 전체/진행/보류/완료를 나눠 보고, 주제 카드와 주제 상세에서 바로 상태를 바꿀 수 있어요. 기존 '논의 중/합의됨' 표시는 그대로 남고, 예전 데이터·백업은 자동으로 '진행'으로 읽혀요. 완료한 주제는 목록 맨 아래로 내려가요. 2) 💡 아이디어 모아보기: 홈·저장고의 '아이디어만 모아보기'를 누르면 프로젝트마다 적은 아이디어(태그별로 질문·결정·반론·메모, 인박스·저장고 자료까지)를 한 목록으로 보고, 항목을 누르면 해당 주제의 그 아이디어 자리로 바로 이동해 잠깐 강조해요. 3) 바꾼 상태와 새 필드는 기존처럼 이 기기·구글 드라이브·JSON 백업에 그대로 저장돼요."
                   )
                 )
               ),
@@ -3431,11 +3674,19 @@
                 h("h2", { className: "block overflow-visible text-[25px] font-black leading-[1.3] mt-2" }, "유튜브 · 글 · 논문 자료 저장고"),
                 h("p", { className: "text-sm text-[var(--muted)] mt-1 leading-relaxed" }, "링크나 내용을 넣으면 요약·문서화해서 기존 프로젝트 참고 자료로 자동 연결해요. 맞는 프로젝트가 없으면 미분류로 보관해요."),
 
+                // v2.11.0: 아이디어만 모아보기 (저장고에서도 바로 열기)
+                h(
+                  "button",
+                  { type: "button", onClick: () => setIdeaModalOpen(true), className: "mt-3 chip min-h-[44px] font-black" },
+                  "💡 아이디어만 모아보기 (",
+                  ideaTotalCount,
+                  ")"
+                ),
 
                 // ===== v2.8.8 인박스 카드 (저장고 탭 상단) =====
                 h(
                   "div",
-                  { className: "card p-4 md:p-5 mt-4 border-2 border-[var(--ink)]" },
+                  { id: "inbox-card", className: "card p-4 md:p-5 mt-4 border-2 " + (highlightThoughtId === "inbox-card" ? "border-[var(--primary)] ring-2 ring-[var(--primary)]" : "border-[var(--ink)]") },
                   h("p", { className: "font-black text-base" }, "📥 인박스 · 분류 전 빠른 캡처 (5태그)"),
                   h("p", { className: "text-sm text-[var(--muted)] leading-relaxed mt-1" }, "일단 담아두고, 태그로 찾고, 나중에 주제 / 저장고 / 할일로 보내요. 저장고 미분류와는 따로 보관돼요."),
                   h("label", { className: "block mt-3 text-xs font-black" }, "내용 *"),
@@ -3760,7 +4011,11 @@
 
                         return h(
                           "article",
-                          { key: item.id, className: "card p-4" },
+                          {
+                            key: item.id,
+                            id: "vault-item-" + item.id,
+                            className: "card p-4" + (highlightThoughtId === "vault-item-" + item.id ? " ring-2 ring-[var(--primary)]" : "")
+                          },
                           // 상단 배지 & 수정/삭제 버튼
                           h(
                             "div",
@@ -3989,6 +4244,25 @@
                           },
                           sortedTopics.map((tp) => h("option", { key: tp.id, value: tp.id }, (tp.isFavorite ? "♥ " : "") + tp.title))
                         ),
+                        // v2.11.0: 주제 상세에서 상태 바꾸기
+                        h(
+                          "div",
+                          { className: "flex items-center gap-1.5 flex-wrap" },
+                          h("span", { className: "text-xs font-black self-center" }, "상태"),
+                          PROGRESS_OPTIONS.map((pm) =>
+                            h(
+                              "button",
+                              {
+                                key: pm.key,
+                                type: "button",
+                                "aria-pressed": topicProgress(currentTopic) === pm.key,
+                                onClick: () => saveTopicProgress(currentTopic, pm.key),
+                                className: "chip min-h-[40px] " + (topicProgress(currentTopic) === pm.key ? "active" : "")
+                              },
+                              pm.badge
+                            )
+                          )
+                        ),
                         h(
                           "button",
                           { type: "button", onClick: () => toggleTopicStatus(currentTopic.status === "합의됨" ? "논의 중" : "합의됨"), className: "chip" },
@@ -4178,7 +4452,7 @@
                                   const isEd = editingThoughtId === th.id;
                                   return h(
                                     "div",
-                                    { key: th.id, className: "border border-[var(--line)] rounded-xl p-3 bg-[var(--surface-3)]" },
+                                    { key: th.id, id: "thought-" + th.id, className: "border rounded-xl p-3 transition " + (highlightThoughtId === th.id ? "border-[var(--primary)] ring-2 ring-[var(--primary)] bg-[var(--surface)]" : "border-[var(--line)] bg-[var(--surface-3)]") },
                                     h(
                                       "div",
                                       { className: "flex items-center gap-2 flex-wrap" },
@@ -5030,7 +5304,7 @@
                   )
                 )
               ),
-              h("p", { className: "block text-center text-[11px] text-[var(--muted)] font-bold mt-2" }, "트리아지 포지 V2.10.1 · 수집하고 굳히기만")
+              h("p", { className: "block text-center text-[11px] text-[var(--muted)] font-bold mt-2" }, "트리아지 포지 V2.11.0 · 수집하고 굳히기만")
             )
           ),
 
@@ -5065,6 +5339,112 @@
                   h("label", { className: "block mt-3 text-sm font-bold" }, "처음 생각 한 줄 (선택)"),
                   h("textarea", { className: "field mt-1.5 min-h-[74px]", value: newTopicForm.firstThought, onChange: (ev) => setNewTopicForm({ ...newTopicForm, firstThought: ev.target.value }), placeholder: "지금 떠오른 생각을 있는 그대로" }),
                   h("button", { type: "button", onClick: createNewTopic, className: "w-full mt-4 bg-[var(--ink)] text-[var(--bg)] rounded-xl py-3.5 min-h-[48px] font-black" }, "저장")
+                )
+              )
+            ),
+
+          // ==================== v2.11.0 아이디어 모아보기 모달 ====================
+          ideaModalOpen &&
+            h(
+              "div",
+              {
+                className: "fixed inset-0 z-50 overflow-y-auto bg-black/50 pt-[max(1rem,var(--safe-area-inset-top))] pb-6",
+                onClick: () => setIdeaModalOpen(false)
+              },
+              h(
+                "div",
+                { className: "min-h-full flex items-start justify-center px-3 py-4" },
+                h(
+                  "div",
+                  { className: "card w-full max-w-[640px] p-4 sm:p-5 shadow-2xl", onClick: (ev) => ev.stopPropagation() },
+                  h(
+                    "div",
+                    { className: "flex items-start justify-between gap-2" },
+                    h(
+                      "div",
+                      { className: "min-w-0" },
+                      h("h2", { className: "font-black text-[20px] leading-tight" }, "💡 아이디어 모아보기"),
+                      h("p", { className: "text-xs text-[var(--muted)] font-bold mt-1 leading-relaxed" }, "누르면 그 아이디어·자료가 있는 자리로 바로 이동해요.")
+                    ),
+                    h(
+                      "button",
+                      { type: "button", onClick: () => setIdeaModalOpen(false), className: "min-h-[44px] px-3 rounded-xl border border-[var(--line)] font-black text-sm shrink-0" },
+                      "닫기"
+                    )
+                  ),
+                  h(
+                    "div",
+                    { className: "flex flex-wrap gap-1.5 mt-3" },
+                    [
+                      ["idea", "💡 아이디어"],
+                      ["all", "전체"],
+                      ["question", "❓ 질문"],
+                      ["decision", "✅ 결정"],
+                      ["counter", "⚔️ 반론"],
+                      ["memo", "📝 메모"],
+                      ["material", "📎 저장고 자료"]
+                    ].map(([k, lbl]) =>
+                      h(
+                        "button",
+                        { key: k, type: "button", onClick: () => setIdeaTagFilter(k), className: (ideaTagFilter === k ? "chip active" : "chip") + " min-h-[40px]" },
+                        lbl
+                      )
+                    )
+                  ),
+                  h(
+                    "div",
+                    { className: "flex flex-wrap items-center gap-2 mt-2" },
+                    h("input", {
+                      className: "field flex-1 min-w-[140px] text-sm",
+                      placeholder: "아이디어·주제 검색",
+                      value: ideaQuery,
+                      onChange: (ev) => setIdeaQuery(ev.target.value)
+                    }),
+                    h(
+                      "button",
+                      { type: "button", onClick: () => setIdeaIncludeInbox((v) => !v), className: (ideaIncludeInbox ? "chip active" : "chip") + " min-h-[40px]" },
+                      "📥 인박스 포함"
+                    )
+                  ),
+                  h("p", { className: "text-xs font-bold text-[var(--muted)] mt-2" }, "보임 ", filteredIdeas.length, "개 · 아이디어 전체 ", ideaTotalCount, "개"),
+                  h(
+                    "div",
+                    { className: "mt-2 flex flex-col gap-2 max-h-[62vh] overflow-y-auto" },
+                    filteredIdeas.length === 0
+                      ? h(
+                          "p",
+                          { className: "text-sm text-[var(--muted)] font-bold py-8 text-center leading-relaxed" },
+                          ideaTagFilter === "idea" ? "아직 아이디어가 없어요. 주제 상세에서 ‘아이디어/생각 추가하기’로 적거나 인박스에 담아 두세요." : "조건에 맞는 항목이 없어요."
+                        )
+                      : filteredIdeas.slice(0, 300).map((idea) =>
+                          h(
+                            "button",
+                            {
+                              key: idea.kind + "-" + idea.id,
+                              type: "button",
+                              onClick: () => jumpToIdea(idea),
+                              className: "text-left border border-[var(--line)] rounded-xl p-3 bg-[var(--surface-3)] min-h-[48px]"
+                            },
+                            h(
+                              "div",
+                              { className: "flex items-center gap-1.5 flex-wrap" },
+                              h("span", { className: "text-[11px] font-black px-2 py-0.5 rounded-full bg-[var(--surface-2)] whitespace-nowrap" }, ideaTagLabel(idea.tag)),
+                              h(
+                                "span",
+                                { className: "text-[11px] font-black px-2 py-0.5 rounded-full whitespace-nowrap max-w-[140px] truncate " + (idea.kind === "thought" ? progressBadgeClass(idea.progress) : "bg-[#fff0c8] text-[#7a4a00]") },
+                                (idea.kind === "thought" ? "📁 " : "📥 ") + idea.topicTitle
+                              ),
+                              h("span", { className: "text-[11px] text-[var(--muted)] ml-auto whitespace-nowrap" }, idea.createdAt || "")
+                            ),
+                            h("p", { className: "text-sm font-bold leading-relaxed mt-1.5 [overflow-wrap:anywhere]" }, idea.excerpt),
+                            h(
+                              "p",
+                              { className: "text-[11px] font-black text-[var(--primary)] mt-1.5" },
+                              idea.kind === "thought" ? "'" + idea.topicTitle + "' 아이디어로 이동 →" : idea.kind === "inbox" ? "인박스로 이동 →" : "저장고 자료로 이동 →"
+                            )
+                          )
+                        )
+                  )
                 )
               )
             ),
